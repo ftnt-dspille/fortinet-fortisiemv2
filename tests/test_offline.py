@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import types
 
 import httpx
 import pytest
@@ -442,3 +443,49 @@ class TestOperationsRegistry:
 
         for name in ["list_oauth_credentials", "create_oauth_credential", "revoke_oauth_credential"]:
             assert name in ops_mod
+
+
+class _FakeSync:
+    """Records which credential path the MCP auto-credential flow took."""
+
+    def __init__(self, existing):
+        self._existing = existing          # list of {name,id,clientId} dicts
+        self.created = []
+        self.reset_ids = []
+
+    def list_oauth_credentials(self):
+        return list(self._existing)
+
+    def reset_oauth_secret(self, cred_id):
+        self.reset_ids.append(cred_id)
+        return "reset-secret-%s" % cred_id
+
+    def create_oauth_credential(self, name):
+        # The appliance 400s on a duplicate name; mirror that so a flow that
+        # re-creates an existing credential fails the way the live box did.
+        if any(c.get("name") == name for c in self._existing):
+            raise RuntimeError("400 Bad Request: credential name already exists")
+        self.created.append(name)
+        return types.SimpleNamespace(client_id="new-id", client_secret="new-secret")
+
+
+class TestAutoCredentialReuse:
+    """The MCP auto-credential must survive a cold cache on a box that already
+    has the named credential -- the bug that 400'd every MCP op on a
+    provisioned appliance (duplicate-name create)."""
+
+    def test_reuses_and_resets_an_existing_credential(self):
+        from fortisiemv2 import connections as C
+        sync = _FakeSync([{"name": C.AUTO_CRED_NAME, "id": 3, "clientId": "cid-3"}])
+        cid, secret = C._ensure_auto_credential(sync)
+        assert cid == "cid-3"                       # reused the existing credential
+        assert secret == "reset-secret-3"           # fresh secret so mint works again
+        assert sync.reset_ids == [3]                # reset, not re-created
+        assert sync.created == []                    # never tried the duplicate create (no 400)
+
+    def test_creates_when_absent(self):
+        from fortisiemv2 import connections as C
+        sync = _FakeSync([])
+        cid, secret = C._ensure_auto_credential(sync)
+        assert (cid, secret) == ("new-id", "new-secret")
+        assert sync.created == [C.AUTO_CRED_NAME]

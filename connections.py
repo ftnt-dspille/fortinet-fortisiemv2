@@ -118,6 +118,36 @@ def _token_expiry(token, default_ttl=DEFAULT_TOKEN_TTL_SECONDS):
     return time.time() + default_ttl
 
 
+# The reusable auto-created MCP credential. One per appliance, reused across
+# cold-cache calls (see _ensure_auto_credential).
+AUTO_CRED_NAME = "fortisoar_mcp_auto"
+
+
+def _ensure_auto_credential(sync):
+    """Return (client_id, client_secret) for the reusable auto MCP credential.
+
+    A FortiSIEM OAuth credential mints its bearer token exactly ONCE, and the
+    appliance rejects a second credential created with the same name (HTTP 400).
+    So whenever the in-process token cache is cold (e.g. a connector worker just
+    restarted) and the named credential already exists on the appliance,
+    blindly re-creating it 400s -- the symptom that made every MCP operation
+    fail on an already-provisioned box. Instead reuse the one named credential
+    and reset its secret (which re-enables a single mint), and only create it
+    when it does not yet exist. Keeps exactly one auto credential on the
+    appliance regardless of how many times the cache goes cold.
+    """
+    existing = next(
+        (c for c in (sync.list_oauth_credentials() or [])
+         if isinstance(c, dict) and c.get("name") == AUTO_CRED_NAME),
+        None,
+    )
+    if existing:
+        secret = sync.reset_oauth_secret(existing["id"])
+        return existing["clientId"], secret
+    cred = sync.create_oauth_credential(AUTO_CRED_NAME)
+    return cred.client_id, cred.client_secret
+
+
 def get_mcp_session(config):
     """Build an MCP session for FortiSIEM 8.0+ tools.
 
@@ -153,8 +183,8 @@ def get_mcp_session(config):
             token = cached[0]
         else:
             sync.login()
-            cred = sync.create_oauth_credential("fortisoar_mcp_auto")
-            token = sync.mint_token(cred.client_id, cred.client_secret)
+            client_id, client_secret = _ensure_auto_credential(sync)
+            token = sync.mint_token(client_id, client_secret)
             _TOKEN_CACHE[cache_key] = (token, _token_expiry(token))
 
     return sync.mcp_session(token), sync
