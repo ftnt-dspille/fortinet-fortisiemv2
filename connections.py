@@ -8,8 +8,16 @@ Copyright end
 
 import asyncio
 import base64
+import hashlib
 import json
+import os
+import tempfile
 import time
+
+try:
+    import fcntl  # POSIX only; the box is Linux. None elsewhere -> no cross-proc lock.
+except ImportError:  # pragma: no cover
+    fcntl = None
 
 import aiohttp
 import requests
@@ -104,6 +112,80 @@ TOKEN_REFRESH_MARGIN_SECONDS = 300
 # fallback when the token carries no readable expiry.
 DEFAULT_TOKEN_TTL_SECONDS = 1440 * 60
 
+# A FortiSIEM OAuth credential mints its bearer exactly ONCE per secret, so the
+# in-process _TOKEN_CACHE above is not enough on an appliance: the integrations
+# app serves each /execute from any of several worker processes (and they
+# restart), so a per-process cache goes cold constantly and every cold worker
+# tries to mint again -- which 400s. Back the cache with a small on-disk store
+# shared by all workers on the host, guarded by a file lock, so the token is
+# minted about once per `expiresIn` window and every worker reuses it.
+_TOKEN_DIR = os.path.join(tempfile.gettempdir(), "fsm_mcp_tokens")
+
+
+def _shared_cache_file(cache_key):
+    h = hashlib.sha256(repr(cache_key).encode()).hexdigest()[:16]
+    return os.path.join(_TOKEN_DIR, h + ".json")
+
+
+def _shared_cache_get(cache_key):
+    """A still-valid bearer shared across worker processes, or None."""
+    try:
+        with open(_shared_cache_file(cache_key)) as fh:
+            d = json.load(fh)
+        if float(d.get("expires_at", 0)) - TOKEN_REFRESH_MARGIN_SECONDS > time.time():
+            return d["token"]
+    except Exception:
+        pass
+    return None
+
+
+def _shared_cache_put(cache_key, token, expires_at):
+    try:
+        os.makedirs(_TOKEN_DIR, exist_ok=True)
+        path = _shared_cache_file(cache_key)
+        tmp = "%s.%d.tmp" % (path, os.getpid())
+        with open(tmp, "w") as fh:
+            json.dump({"token": token, "expires_at": expires_at}, fh)
+        os.replace(tmp, path)  # atomic
+    except Exception:
+        pass
+
+
+class _CacheLock:
+    """Best-effort cross-process lock: only one worker mints at a time; the
+    others wait and then read the token it cached. A no-op where fcntl is
+    missing (still correct, just without the single-mint guarantee)."""
+
+    def __init__(self, cache_key):
+        self._path = _shared_cache_file(cache_key) + ".lock"
+        self._fh = None
+
+    def __enter__(self):
+        if fcntl is None:
+            return self
+        try:
+            os.makedirs(_TOKEN_DIR, exist_ok=True)
+            self._fh = open(self._path, "w")
+            fcntl.flock(self._fh, fcntl.LOCK_EX)
+        except Exception:
+            self._fh = None
+        return self
+
+    def __exit__(self, *exc):
+        if self._fh is not None:
+            try:
+                fcntl.flock(self._fh, fcntl.LOCK_UN)
+                self._fh.close()
+            except Exception:
+                pass
+
+
+def _mem_cache_get(cache_key):
+    cached = _TOKEN_CACHE.get(cache_key)
+    if cached and cached[1] - TOKEN_REFRESH_MARGIN_SECONDS > time.time():
+        return cached[0]
+    return None
+
 
 def _token_expiry(token, default_ttl=DEFAULT_TOKEN_TTL_SECONDS):
     """Best-effort read of a JWT's `exp` claim, falling back to a fixed TTL."""
@@ -161,31 +243,28 @@ def get_mcp_session(config):
     sync = get_sync_client(config)
     client_id = config.get("client_id")
     client_secret = config.get("client_secret")
+    host = _normalize_host(config["server"])
+    cache_key = (host, client_id) if (client_id and client_secret) else (host, "__auto__")
 
-    if client_id and client_secret:
-        cache_key = (_normalize_host(config["server"]), client_id)
-        cached = _TOKEN_CACHE.get(cache_key)
-        if cached and cached[1] - TOKEN_REFRESH_MARGIN_SECONDS > time.time():
-            token = cached[0]
-        else:
-            # Only reachable on first use or once the token has aged out; a
-            # credential that has already issued its one token cannot re-issue,
-            # so a 400 here means the credential needs replacing.
-            token = sync.mint_token(client_id, client_secret)
-            _TOKEN_CACHE[cache_key] = (token, _token_expiry(token))
-    else:
-        # No credential configured. Cache per host so repeated calls reuse the
-        # auto-created credential instead of leaving a new one on the appliance
-        # every time an MCP operation runs.
-        cache_key = (_normalize_host(config["server"]), "__auto__")
-        cached = _TOKEN_CACHE.get(cache_key)
-        if cached and cached[1] - TOKEN_REFRESH_MARGIN_SECONDS > time.time():
-            token = cached[0]
-        else:
-            sync.login()
-            client_id, client_secret = _ensure_auto_credential(sync)
-            token = sync.mint_token(client_id, client_secret)
-            _TOKEN_CACHE[cache_key] = (token, _token_expiry(token))
+    # Fast paths: this worker's own memory, then the token another worker on this
+    # host already minted and shared. Mint only when neither has a live token.
+    token = _mem_cache_get(cache_key) or _shared_cache_get(cache_key)
+    if token is None:
+        with _CacheLock(cache_key):
+            # Double-checked: a worker that held the lock before us may have just
+            # minted and shared a token -- reuse it instead of minting again (a
+            # second mint for the same credential 400s).
+            token = _shared_cache_get(cache_key)
+            if token is None:
+                if client_id and client_secret:
+                    token = sync.mint_token(client_id, client_secret)
+                else:
+                    sync.login()
+                    cid, secret = _ensure_auto_credential(sync)
+                    token = sync.mint_token(cid, secret)
+                expires_at = _token_expiry(token)
+                _TOKEN_CACHE[cache_key] = (token, expires_at)
+                _shared_cache_put(cache_key, token, expires_at)
 
     return sync.mcp_session(token), sync
 

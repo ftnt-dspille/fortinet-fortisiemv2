@@ -489,3 +489,49 @@ class TestAutoCredentialReuse:
         cid, secret = C._ensure_auto_credential(sync)
         assert (cid, secret) == ("new-id", "new-secret")
         assert sync.created == [C.AUTO_CRED_NAME]
+
+
+class _MintCountingSync:
+    def __init__(self, counter):
+        self._c = counter
+
+    def login(self):
+        pass
+
+    def list_oauth_credentials(self):
+        return [{"name": "fortisoar_mcp_auto", "id": 7, "clientId": "cid7"}]
+
+    def reset_oauth_secret(self, cred_id):
+        return "sec"
+
+    def mint_token(self, client_id, client_secret):
+        self._c["n"] += 1
+        return "tok-%d" % self._c["n"]
+
+    def mcp_session(self, token):
+        return (token, "session")
+
+    def close(self):
+        pass
+
+
+class TestSharedTokenCache:
+    """A FortiSIEM OAuth credential mints once; the box runs each /execute from
+    any of several worker processes. Without a shared cache every cold worker
+    re-mints and 400s (the repeated-poll symptom the live gate hit). The on-disk
+    cache must let a second cold worker reuse the first worker's token."""
+
+    def test_cold_workers_reuse_one_minted_token(self, tmp_path, monkeypatch):
+        from fortisiemv2 import connections as C
+        monkeypatch.setattr(C, "_TOKEN_DIR", str(tmp_path / "tok"))
+        C._TOKEN_CACHE.clear()
+        counter = {"n": 0}
+        monkeypatch.setattr(C, "get_sync_client", lambda config: _MintCountingSync(counter))
+        cfg = {"server": "https://fsm.example:13001"}
+
+        sess1, _ = C.get_mcp_session(cfg)       # worker 1: cold -> mints, shares to disk
+        C._TOKEN_CACHE.clear()                   # worker 2: fresh process, empty memory
+        sess2, _ = C.get_mcp_session(cfg)        # must read the shared token, not re-mint
+
+        assert counter["n"] == 1                 # exactly one mint across both cold workers
+        assert sess1[0] == sess2[0] == "tok-1"   # same bearer reused
