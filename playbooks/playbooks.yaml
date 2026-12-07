@@ -1004,6 +1004,7 @@ playbooks:
     vars:
       curr_timestamp: "{{ arrow.utcnow().format('YYYY-MM-DDTHH:mm:ss') }}Z"
       last_pull_time: "{% if not vars.steps.Get_Macro_Value.data['hydra:member'] or vars.steps.Get_Macro_Value.data['hydra:member'][0].value == '0' or vars.request.env_setup %}{{ arrow.utcnow().shift(minutes=-(vars.minutes | int)).format('YYYY-MM-DDTHH:mm:ss') }}Z{% else %}{{ vars.steps.Get_Macro_Value.data['hydra:member'][0].value }}{% endif %}"
+      max_window_minutes: '120'
     # The step is deliberately NOT named exactly "fetch". prepareFetchSampleConfig
     # treats a step named "fetch" (case-insensitive) as the operation source and
     # breaks out of its step scan -- which would render the raw connector params
@@ -1011,6 +1012,23 @@ playbooks:
     # Start step's _configuration_schema. Keeping a longer name lets the scan
     # fall through to Start (schema -> fetchOperation) and Configuration
     # (defaults -> fetchConfiguration), so the wizard's config form is the schema.
+    next: Cap Catch-Up Window
+
+  - name: Cap Catch-Up Window
+    type: set_variable
+    comment: |
+      A run never reads more than max_window_minutes past the watermark. Before
+      this step the window was [watermark, now], and the watermark only moved
+      after a full success: one failed hour (FortiSIEM answered 400 on the
+      incident query from 13:00 UTC on 12-06) left a window that grew every
+      hour until it could not finish in time, and the watermark was frozen for
+      more than a day with no alert created. Bounded windows drain a backlog in
+      steps: window_end is the watermark plus the cap when the backlog is
+      larger, and the watermark advances to window_end (Save Result), not to
+      now. With the hourly schedule a 120-minute cap drains one hour of backlog
+      per hour; a plain hourly run (backlog under the cap) still ends at now.
+    vars:
+      window_end: "{% set cap = arrow.get(vars.last_pull_time).shift(minutes=(vars.max_window_minutes | int)) %}{% if cap < arrow.utcnow() %}{{ cap.format('YYYY-MM-DDTHH:mm:ss') }}Z{% else %}{{ vars.curr_timestamp }}{% endif %}"
     next: Fetch Incidents
 
   - name: Fetch Incidents
@@ -1021,7 +1039,7 @@ playbooks:
     config: ''
     params:
       from: '{{vars.last_pull_time}}'
-      to: '{{vars.curr_timestamp}}'
+      to: '{{vars.window_end}}'
       incidentStatus: '{{vars.incidentStatus}}'
       incidentCategory: '{{vars.incidentCategory}}'
       severity: '{{vars.severity}}'
@@ -1038,7 +1056,7 @@ playbooks:
       the workflow_reference step ("List Incident") as `vars.steps.List_Incident.<key>`.
     vars:
       data: '{{vars.steps.Fetch_Incidents.data}}'
-      current_time: '{{vars.curr_timestamp}}'
+      current_time: '{{vars.window_end}}'
       event_count: '{{vars.event_count}}'
       FortiSIEMMacroName: '{{vars.FortiSIEMMacroName}}'
 

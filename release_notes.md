@@ -1,3 +1,15 @@
+#### 6.1.8
+
+- Ingestion no longer stalls behind one failed run. The FortiSIEM ingestion
+  read `[watermark, now]` and advanced the watermark to now only after a full
+  success, so one failed hour left a window that grew until it could not
+  finish: the watermark froze and no alerts were created for later incidents.
+  Each run now reads at most 120 minutes past the watermark (the
+  `Cap Catch-Up Window` step, `max_window_minutes`) and advances the watermark
+  to the end of that window, so a backlog drains in steps on the hourly
+  schedule. Rebuilt `playbooks.json` is required before this takes effect on a
+  box.
+
 #### 6.1.7
 
 - The alert description is restyled. Severity, status, category and event
