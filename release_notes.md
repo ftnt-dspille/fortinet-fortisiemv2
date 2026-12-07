@@ -1,3 +1,22 @@
+#### 6.1.9
+
+- Sample playbooks: six use-case playbooks chain operations the collection did
+  not exercise before: Triage Incident, Pull Evidence and Open Case (incident,
+  associated events, related incidents, case, triage task, comment); Resolve
+  Incident With Analyst Sign-Off (approval gate, resolution write, note,
+  read-back); Watch List Lifecycle (creates a watch list, reads the entry back,
+  counts entries, deletes only the list it created); Lookup Table Allow-List
+  Refresh (create, import, check task, read, update, delete on its own table);
+  Entity Context Check (device, address, host, user and IP context, with the
+  lookups that may find nothing marked to continue); and Case Queue Review
+  (read-only queue report).
+- Connector defects found while proving the playbooks live (not changed in this
+  release): get_devices_details_in_address raises a KeyError on 'device' when no
+  device is at the address; get_incident_details fails with "Incident query time
+  range is required" because the operation has no time-range input.
+- The version here is 6.1.9: 6.1.8 is reserved by an in-progress catch-up fix.
+- The ingestion chain and the existing playbooks are unchanged.
+
 #### 6.1.7
 
 - The alert description is restyled. Severity, status, category and event

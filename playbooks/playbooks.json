@@ -12,7 +12,7 @@
   "data": [
     {
       "@type": "WorkflowCollection",
-      "name": "Sample - Fortinet FortiSIEM v2 - 6.1.7",
+      "name": "Sample - Fortinet FortiSIEM v2 - 6.1.9",
       "description": "Sample playbooks for the \"Fortinet FortiSIEM v2\" connector. If you are planning to use any of the sample playbooks in your environment, ensure that you clone those playbooks and move them to a different collection, since the sample playbook collection gets deleted during connector upgrade and delete.",
       "visible": true,
       "image": null,
@@ -23,6 +23,2351 @@
         "dataingestion"
       ],
       "workflows": [
+        {
+          "@type": "Workflow",
+          "name": "FortiSIEM: Triage Incident, Pull Evidence and Open Case",
+          "aliasName": null,
+          "tag": "#Fortinet FortiSIEM",
+          "recordTags": [],
+          "description": "Problem solved: an incident lands with no one owning it, and the analyst has to gather its triggering events and related incidents by hand before a case can be opened. Reads the incident, pulls its associated events and related incidents, and when the incident is High or Critical opens a FortiSIEM case, creates an analyst triage task, and comments the case number back on the incident. Lower severity incidents get a comment with the evidence count only.",
+          "isActive": true,
+          "debug": false,
+          "singleRecordExecution": false,
+          "remoteExecutableFlag": 0,
+          "parameters": [],
+          "synchronous": false,
+          "lastModifyDate": 1796686586,
+          "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
+          "versions": [],
+          "triggerStep": "/api/3/workflow_steps/0d50c185-e692-5e75-829c-a5bb8ea5a168",
+          "steps": [
+            {
+              "@type": "WorkflowStep",
+              "name": "Start",
+              "description": null,
+              "arguments": {
+                "inputVariables": [
+                  {
+                    "name": "incident_id",
+                    "label": "Incident ID",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "organization",
+                    "label": "Organization for the case",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "assignee",
+                    "label": "Case assignee (user name)",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  }
+                ],
+                "title": "FortiSIEM: Triage Incident, Pull Evidence and Open Case",
+                "resources": [
+                  "alerts"
+                ],
+                "route": "72cab8a1-a897-5713-847b-f93a5dfaedeb",
+                "step_variables": {
+                  "input": {
+                    "params": {
+                      "incident_id": "{{vars.request.data[\"incident_id\"]}}",
+                      "organization": "{{vars.request.data[\"organization\"]}}",
+                      "assignee": "{{vars.request.data[\"assignee\"]}}"
+                    },
+                    "records": "{{vars.input.records}}"
+                  }
+                },
+                "triggerOnSource": true,
+                "triggerOnReplicate": false,
+                "noRecordExecution": true,
+                "singleRecordExecution": false,
+                "__triggerLimit": true,
+                "executeButtonText": "Execute",
+                "showToasterMessage": {
+                  "visible": false,
+                  "messageVisible": true
+                },
+                "displayConditions": {
+                  "alerts": {
+                    "sort": [],
+                    "limit": 30,
+                    "logic": "AND",
+                    "filters": []
+                  }
+                }
+              },
+              "status": null,
+              "top": "120",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/f414d039-bb0d-4e59-9c39-a8f1e880b18a",
+              "group": null,
+              "uuid": "0d50c185-e692-5e75-829c-a5bb8ea5a168"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Get Incident",
+              "description": null,
+              "arguments": {
+                "connector": "fortinet-fortisiemv2",
+                "operation": "get_incident_details",
+                "params": {
+                  "incidentId": "{{ vars.input.params.incident_id }}"
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Get Incident Details",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "250",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "483b3a23-eaa4-5720-880e-4ff2b221c55d"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Get Associated Events",
+              "description": null,
+              "arguments": {
+                "connector": "fortinet-fortisiemv2",
+                "operation": "get_associated_events",
+                "params": {
+                  "incident_id": "{{ vars.input.params.incident_id }}",
+                  "per_page": 50
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Get Events For Incident",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "380",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "f0a957b3-7735-5aa7-aa4b-bcc5798e2155"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Get Related Incidents",
+              "description": null,
+              "arguments": {
+                "connector": "fortinet-fortisiemv2",
+                "operation": "get_related_incidents",
+                "params": {
+                  "incident_id": "{{ vars.input.params.incident_id }}"
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Get Related Incidents",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "510",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "45de3d11-3e4b-5fe5-b202-479603356470"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarise Evidence",
+              "description": null,
+              "arguments": {
+                "severity": "{{ vars.steps.Get_Incident.data.eventSeverityCat | default('UNKNOWN') }}",
+                "incident_name": "{{ vars.steps.Get_Incident.data.incidentTitle | default('FortiSIEM incident ' ~ vars.input.params.incident_id) }}",
+                "event_count": "{{ vars.steps.Get_Associated_Events.data | default([]) | length }}",
+                "related_count": "{{ vars.steps.Get_Related_Incidents.data | default([]) | length }}"
+              },
+              "status": null,
+              "top": "640",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "932fb70a-8c31-52ee-b85e-a7ac40129ca0"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Needs Case",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "high severity",
+                    "condition": "{{ vars.severity | upper in ['HIGH', 'CRITICAL'] }}",
+                    "step_iri": "/api/3/workflow_steps/e6c5c632-c7bb-5e2c-8d62-8d843d8d34bb",
+                    "step_name": "Open Case"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/e4f73936-5d3e-5c43-b257-555c6d4318f7",
+                    "step_name": "Comment Only"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "770",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "0fbe4ba2-42e9-56a8-bf96-ae8a45d8dda1"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Open Case",
+              "description": null,
+              "arguments": {
+                "connector": "fortinet-fortisiemv2",
+                "operation": "create_case",
+                "params": {
+                  "organization": "{{ vars.input.params.organization }}",
+                  "assignee": "{{ vars.input.params.assignee }}",
+                  "summary": "{{ vars.incident_name }}",
+                  "severity": "{{ vars.severity | title }}",
+                  "incidentIds": "{{ vars.input.params.incident_id }}",
+                  "note": "Opened by playbook: {{ vars.event_count }} triggering event(s), {{ vars.related_count }} related incident(s)."
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Create Case",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "900",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "e6c5c632-c7bb-5e2c-8d62-8d843d8d34bb"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Create Triage Task",
+              "description": null,
+              "arguments": {
+                "connector": "fortinet-fortisiemv2",
+                "operation": "create_task",
+                "params": {
+                  "task_metadata": "{\"name\": \"Triage {{ vars.incident_name }}\", \"priority\": \"{{ vars.severity | upper }}\"}",
+                  "triggeredByUser": "{{ vars.input.params.assignee }}",
+                  "assignedToUser": "{{ vars.input.params.assignee }}",
+                  "comment": "Case opened for incident {{ vars.input.params.incident_id }}; {{ vars.event_count }} event(s) and {{ vars.related_count }} related incident(s) attached."
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Create Task",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "1030",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "1265165d-6446-5887-a211-92ccea0a34c2"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Comment Case On Incident",
+              "description": null,
+              "arguments": {
+                "connector": "fortinet-fortisiemv2",
+                "operation": "incident_comment",
+                "params": {
+                  "id": "{{ vars.input.params.incident_id }}",
+                  "comment_text": "Case opened for this incident with {{ vars.event_count }} triggering event(s) and {{ vars.related_count }} related incident(s)."
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Comment Incident",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "1160",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "95f000f4-c459-595a-a23d-fdef7b486c3a"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Comment Only",
+              "description": null,
+              "arguments": {
+                "connector": "fortinet-fortisiemv2",
+                "operation": "incident_comment",
+                "params": {
+                  "id": "{{ vars.input.params.incident_id }}",
+                  "comment_text": "Evidence pulled: {{ vars.event_count }} triggering event(s), {{ vars.related_count }} related incident(s). Severity {{ vars.severity }} is below the case threshold."
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Comment Incident",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "900",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "e4f73936-5d3e-5c43-b257-555c6d4318f7"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "End",
+              "description": null,
+              "arguments": {
+                "connector": "cyops_utilities",
+                "operation": "no_op",
+                "config": "",
+                "params": {},
+                "version": "3.7.2",
+                "name": "Utilities",
+                "operationTitle": "Utils: No Operation",
+                "step_variables": [],
+                "pickFromTenant": false
+              },
+              "status": null,
+              "top": "1290",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "4cb1c637-5a38-5916-920c-e2b58ef6b7f1"
+            }
+          ],
+          "routes": [
+            {
+              "@type": "WorkflowRoute",
+              "name": "Start -> Get Incident",
+              "targetStep": "/api/3/workflow_steps/483b3a23-eaa4-5720-880e-4ff2b221c55d",
+              "sourceStep": "/api/3/workflow_steps/0d50c185-e692-5e75-829c-a5bb8ea5a168",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "9f9a06cb-b4e2-55f4-8fbe-fd8ffed11ab3"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Get Incident -> Get Associated Events",
+              "targetStep": "/api/3/workflow_steps/f0a957b3-7735-5aa7-aa4b-bcc5798e2155",
+              "sourceStep": "/api/3/workflow_steps/483b3a23-eaa4-5720-880e-4ff2b221c55d",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "40b509c4-f7a0-51b6-bcc8-25875f624d3b"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Get Associated Events -> Get Related Incidents",
+              "targetStep": "/api/3/workflow_steps/45de3d11-3e4b-5fe5-b202-479603356470",
+              "sourceStep": "/api/3/workflow_steps/f0a957b3-7735-5aa7-aa4b-bcc5798e2155",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "05fd62d4-ae11-55fc-9e57-6c0de383fc14"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Get Related Incidents -> Summarise Evidence",
+              "targetStep": "/api/3/workflow_steps/932fb70a-8c31-52ee-b85e-a7ac40129ca0",
+              "sourceStep": "/api/3/workflow_steps/45de3d11-3e4b-5fe5-b202-479603356470",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "67c760cc-5dea-5115-bcb0-679fc4fa2c7e"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarise Evidence -> Needs Case",
+              "targetStep": "/api/3/workflow_steps/0fbe4ba2-42e9-56a8-bf96-ae8a45d8dda1",
+              "sourceStep": "/api/3/workflow_steps/932fb70a-8c31-52ee-b85e-a7ac40129ca0",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "aca92954-3169-542b-a9ae-e63a2e01c173"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Needs Case -> Open Case",
+              "targetStep": "/api/3/workflow_steps/e6c5c632-c7bb-5e2c-8d62-8d843d8d34bb",
+              "sourceStep": "/api/3/workflow_steps/0fbe4ba2-42e9-56a8-bf96-ae8a45d8dda1",
+              "label": "high severity",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "62611ff2-158c-5199-96d0-bd4ee7d72aab"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Needs Case -> Comment Only",
+              "targetStep": "/api/3/workflow_steps/e4f73936-5d3e-5c43-b257-555c6d4318f7",
+              "sourceStep": "/api/3/workflow_steps/0fbe4ba2-42e9-56a8-bf96-ae8a45d8dda1",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "cf7c6e71-34a9-5662-bbd5-acf2d430c44c"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Open Case -> Create Triage Task",
+              "targetStep": "/api/3/workflow_steps/1265165d-6446-5887-a211-92ccea0a34c2",
+              "sourceStep": "/api/3/workflow_steps/e6c5c632-c7bb-5e2c-8d62-8d843d8d34bb",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "041370dc-c676-5105-9a17-f452d4bde2e2"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Create Triage Task -> Comment Case On Incident",
+              "targetStep": "/api/3/workflow_steps/95f000f4-c459-595a-a23d-fdef7b486c3a",
+              "sourceStep": "/api/3/workflow_steps/1265165d-6446-5887-a211-92ccea0a34c2",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "b493052b-b340-55be-a53f-9825c5414ea8"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Comment Case On Incident -> End",
+              "targetStep": "/api/3/workflow_steps/4cb1c637-5a38-5916-920c-e2b58ef6b7f1",
+              "sourceStep": "/api/3/workflow_steps/95f000f4-c459-595a-a23d-fdef7b486c3a",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "42c48903-75eb-51cd-b55b-7e7a51bf93cc"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Comment Only -> End",
+              "targetStep": "/api/3/workflow_steps/4cb1c637-5a38-5916-920c-e2b58ef6b7f1",
+              "sourceStep": "/api/3/workflow_steps/e4f73936-5d3e-5c43-b257-555c6d4318f7",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "3c8310d7-12b6-52d4-af31-9249fbde024c"
+            }
+          ],
+          "groups": [],
+          "priority": "/api/3/picklists/9e8d41e4-8ada-4a2c-bd02-07f62c6d0a00",
+          "playbookOrigin": null,
+          "isEditable": true,
+          "uuid": "ac746dd3-00de-55e0-bfee-f96b355b32a4",
+          "owners": [],
+          "isPrivate": false
+        },
+        {
+          "@type": "Workflow",
+          "name": "FortiSIEM: Resolve Incident With Analyst Sign-Off",
+          "aliasName": null,
+          "tag": "#Fortinet FortiSIEM",
+          "recordTags": [],
+          "description": "Problem solved: incidents are closed inconsistently, and a resolution set by a script is not visible to the analyst who reviewed the evidence. Shows the incident's current resolution, asks the analyst to approve the new resolution and note, then writes the resolution, records the note on the incident, and reads the incident back to confirm the resolution took.",
+          "isActive": true,
+          "debug": false,
+          "singleRecordExecution": false,
+          "remoteExecutableFlag": 0,
+          "parameters": [],
+          "synchronous": false,
+          "lastModifyDate": 1796686586,
+          "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
+          "versions": [],
+          "triggerStep": "/api/3/workflow_steps/8d732109-89f2-5834-a952-84a270eeb88c",
+          "steps": [
+            {
+              "@type": "WorkflowStep",
+              "name": "Start",
+              "description": null,
+              "arguments": {
+                "inputVariables": [
+                  {
+                    "name": "incident_id",
+                    "label": "Incident ID",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "resolution",
+                    "label": "Resolution (e.g. False Positive, Resolved)",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "note",
+                    "label": "Analyst note",
+                    "formType": "textarea",
+                    "dataType": "text",
+                    "type": "string"
+                  }
+                ],
+                "title": "FortiSIEM: Resolve Incident With Analyst Sign-Off",
+                "resources": [
+                  "alerts"
+                ],
+                "route": "42be74ef-64b0-5690-b3e6-751890725f21",
+                "step_variables": {
+                  "input": {
+                    "params": {
+                      "incident_id": "{{vars.request.data[\"incident_id\"]}}",
+                      "resolution": "{{vars.request.data[\"resolution\"]}}",
+                      "note": "{{vars.request.data[\"note\"]}}"
+                    },
+                    "records": "{{vars.input.records}}"
+                  }
+                },
+                "triggerOnSource": true,
+                "triggerOnReplicate": false,
+                "noRecordExecution": true,
+                "singleRecordExecution": false,
+                "__triggerLimit": true,
+                "executeButtonText": "Execute",
+                "showToasterMessage": {
+                  "visible": false,
+                  "messageVisible": true
+                },
+                "displayConditions": {
+                  "alerts": {
+                    "sort": [],
+                    "limit": 30,
+                    "logic": "AND",
+                    "filters": []
+                  }
+                }
+              },
+              "status": null,
+              "top": "120",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/f414d039-bb0d-4e59-9c39-a8f1e880b18a",
+              "group": null,
+              "uuid": "8d732109-89f2-5834-a952-84a270eeb88c"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Get Current State",
+              "description": null,
+              "arguments": {
+                "connector": "fortinet-fortisiemv2",
+                "operation": "get_incident_details",
+                "params": {
+                  "incidentId": "{{ vars.input.params.incident_id }}"
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Get Incident Details",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "250",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "c08a40df-3ac7-561d-9b64-50c71076d863"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Confirm Resolution",
+              "description": "Current status: {{ vars.steps.Get_Current_State.data.incidentStatus | default('unknown') }}. New resolution: {{ vars.input.params.resolution }}. The note is written on the incident.",
+              "arguments": {
+                "type": "DecisionBased",
+                "input": {
+                  "schema": {
+                    "title": "Resolve FortiSIEM incident {{ vars.input.params.incident_id }}?",
+                    "description": "Current status: {{ vars.steps.Get_Current_State.data.incidentStatus | default('unknown') }}. New resolution: {{ vars.input.params.resolution }}. The note is written on the incident.",
+                    "inputVariables": []
+                  }
+                },
+                "record": "",
+                "is_approval": false,
+                "isRecordLinked": false,
+                "owner_detail": {
+                  "isAssigned": false
+                },
+                "step_variables": [],
+                "response_mapping": {
+                  "options": [
+                    {
+                      "option": "Resolve",
+                      "primary": true,
+                      "step_iri": "/api/3/workflow_steps/65870eb2-d605-57f3-a313-7f72807169ac"
+                    },
+                    {
+                      "option": "Cancel",
+                      "step_iri": "/api/3/workflow_steps/d580bc80-c202-50f5-b7a8-00db002faa3a"
+                    }
+                  ],
+                  "duplicateOption": false,
+                  "customSuccessMessage": "Awaiting Playbook resumed successfully."
+                },
+                "email_notification": {
+                  "enabled": false,
+                  "smtpParameters": []
+                },
+                "inline_channel_list": [],
+                "external_channel_list": [],
+                "unauthenticated_input": false
+              },
+              "status": null,
+              "top": "380",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/fc04082a-d7dc-4299-96fb-6837b1baa0fe",
+              "group": null,
+              "uuid": "37ac561b-129c-56b8-b32f-c25e4347660f"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Set Resolution",
+              "description": null,
+              "arguments": {
+                "connector": "fortinet-fortisiemv2",
+                "operation": "update_incident_resolution",
+                "params": {
+                  "incident_id": "{{ vars.input.params.incident_id }}",
+                  "resolution": "{{ vars.input.params.resolution }}"
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Update Incident Resolution (MCP)",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "510",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "65870eb2-d605-57f3-a313-7f72807169ac"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Record Note",
+              "description": null,
+              "arguments": {
+                "connector": "fortinet-fortisiemv2",
+                "operation": "incident_comment",
+                "params": {
+                  "id": "{{ vars.input.params.incident_id }}",
+                  "comment_text": "{{ vars.input.params.note }}"
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Comment Incident",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "640",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "8968587e-fc3c-5516-9464-0f71f14e721e"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Verify Resolution",
+              "description": null,
+              "arguments": {
+                "connector": "fortinet-fortisiemv2",
+                "operation": "get_incident_details",
+                "params": {
+                  "incidentId": "{{ vars.input.params.incident_id }}"
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Get Incident Details",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "770",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "63b6e61e-e428-5737-a032-630e1ee67e1f"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Resolution Stuck",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "took",
+                    "condition": "{{ (vars.steps.Verify_Resolution.data.resolution | default('') | lower) == (vars.input.params.resolution | lower) }}",
+                    "step_iri": "/api/3/workflow_steps/b1458e3a-cc92-5b1f-9761-88f60bb57715",
+                    "step_name": "Done"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/9907d5a0-0adb-5c48-87c1-b84581d4372e",
+                    "step_name": "Not Applied"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "900",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "7c3e74e4-7014-5740-8a4c-061c7645369b"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Done",
+              "description": null,
+              "arguments": {
+                "outcome": "Incident {{ vars.input.params.incident_id }} resolution is now {{ vars.steps.Verify_Resolution.data.resolution }}; note recorded."
+              },
+              "status": null,
+              "top": "1030",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "b1458e3a-cc92-5b1f-9761-88f60bb57715"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Not Applied",
+              "description": null,
+              "arguments": {
+                "outcome": "FortiSIEM accepted the call but incident {{ vars.input.params.incident_id }} still reports resolution {{ vars.steps.Verify_Resolution.data.resolution | default('none') }}. Check the incident in the FortiSIEM console."
+              },
+              "status": null,
+              "top": "1030",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "9907d5a0-0adb-5c48-87c1-b84581d4372e"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Cancelled",
+              "description": null,
+              "arguments": {
+                "outcome": "Resolution for incident {{ vars.input.params.incident_id }} cancelled by the analyst. Nothing changed."
+              },
+              "status": null,
+              "top": "510",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "d580bc80-c202-50f5-b7a8-00db002faa3a"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "End",
+              "description": null,
+              "arguments": {
+                "connector": "cyops_utilities",
+                "operation": "no_op",
+                "config": "",
+                "params": {},
+                "version": "3.7.2",
+                "name": "Utilities",
+                "operationTitle": "Utils: No Operation",
+                "step_variables": [],
+                "pickFromTenant": false
+              },
+              "status": null,
+              "top": "1160",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "db8f4ddb-94b6-5a4b-a349-ad9d4a8f1212"
+            }
+          ],
+          "routes": [
+            {
+              "@type": "WorkflowRoute",
+              "name": "Start -> Get Current State",
+              "targetStep": "/api/3/workflow_steps/c08a40df-3ac7-561d-9b64-50c71076d863",
+              "sourceStep": "/api/3/workflow_steps/8d732109-89f2-5834-a952-84a270eeb88c",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "20510e4a-4f94-5a62-b637-4bd24bd00c64"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Get Current State -> Confirm Resolution",
+              "targetStep": "/api/3/workflow_steps/37ac561b-129c-56b8-b32f-c25e4347660f",
+              "sourceStep": "/api/3/workflow_steps/c08a40df-3ac7-561d-9b64-50c71076d863",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "54d5f7e2-a33c-55ff-9f1f-159cdd26278a"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Confirm Resolution -> Set Resolution",
+              "targetStep": "/api/3/workflow_steps/65870eb2-d605-57f3-a313-7f72807169ac",
+              "sourceStep": "/api/3/workflow_steps/37ac561b-129c-56b8-b32f-c25e4347660f",
+              "label": "Resolve",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "1b8b2cde-f269-5376-b7f5-1a628e172237"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Confirm Resolution -> Cancelled",
+              "targetStep": "/api/3/workflow_steps/d580bc80-c202-50f5-b7a8-00db002faa3a",
+              "sourceStep": "/api/3/workflow_steps/37ac561b-129c-56b8-b32f-c25e4347660f",
+              "label": "Cancel",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "ba191430-79af-5547-b33f-64e5fff50736"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Set Resolution -> Record Note",
+              "targetStep": "/api/3/workflow_steps/8968587e-fc3c-5516-9464-0f71f14e721e",
+              "sourceStep": "/api/3/workflow_steps/65870eb2-d605-57f3-a313-7f72807169ac",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "804feed0-735d-5ae3-888e-0297e1131def"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Record Note -> Verify Resolution",
+              "targetStep": "/api/3/workflow_steps/63b6e61e-e428-5737-a032-630e1ee67e1f",
+              "sourceStep": "/api/3/workflow_steps/8968587e-fc3c-5516-9464-0f71f14e721e",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "dbff0e06-77cb-5ced-9bd8-1311c926d3c6"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Verify Resolution -> Resolution Stuck",
+              "targetStep": "/api/3/workflow_steps/7c3e74e4-7014-5740-8a4c-061c7645369b",
+              "sourceStep": "/api/3/workflow_steps/63b6e61e-e428-5737-a032-630e1ee67e1f",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "7f9ebbcc-4049-5347-8083-480f7757f990"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Resolution Stuck -> Done",
+              "targetStep": "/api/3/workflow_steps/b1458e3a-cc92-5b1f-9761-88f60bb57715",
+              "sourceStep": "/api/3/workflow_steps/7c3e74e4-7014-5740-8a4c-061c7645369b",
+              "label": "took",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "1bbe2129-984c-5fc3-a8bc-de9c41715da5"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Resolution Stuck -> Not Applied",
+              "targetStep": "/api/3/workflow_steps/9907d5a0-0adb-5c48-87c1-b84581d4372e",
+              "sourceStep": "/api/3/workflow_steps/7c3e74e4-7014-5740-8a4c-061c7645369b",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "3d87d8a2-04f4-59db-98c8-8bf79cb6a591"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Done -> End",
+              "targetStep": "/api/3/workflow_steps/db8f4ddb-94b6-5a4b-a349-ad9d4a8f1212",
+              "sourceStep": "/api/3/workflow_steps/b1458e3a-cc92-5b1f-9761-88f60bb57715",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "cc9d3000-07f4-556e-9562-ba524930ff62"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Not Applied -> End",
+              "targetStep": "/api/3/workflow_steps/db8f4ddb-94b6-5a4b-a349-ad9d4a8f1212",
+              "sourceStep": "/api/3/workflow_steps/9907d5a0-0adb-5c48-87c1-b84581d4372e",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "4de36a17-d72f-57f4-9eb3-7562f8c723fd"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Cancelled -> End",
+              "targetStep": "/api/3/workflow_steps/db8f4ddb-94b6-5a4b-a349-ad9d4a8f1212",
+              "sourceStep": "/api/3/workflow_steps/d580bc80-c202-50f5-b7a8-00db002faa3a",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "7e9a4070-ac9c-5867-8f6c-fb8858ff49eb"
+            }
+          ],
+          "groups": [],
+          "priority": "/api/3/picklists/9e8d41e4-8ada-4a2c-bd02-07f62c6d0a00",
+          "playbookOrigin": null,
+          "isEditable": true,
+          "uuid": "c8254ec0-25ce-5c1f-a0d0-5b38c1dbb6e9",
+          "owners": [],
+          "isPrivate": false
+        },
+        {
+          "@type": "Workflow",
+          "name": "FortiSIEM: Watch List Lifecycle",
+          "aliasName": null,
+          "tag": "#Fortinet FortiSIEM",
+          "recordTags": [],
+          "description": "Problem solved: a threat feed or an allow-list has to be loaded into FortiSIEM as a watch list and retired cleanly. Creates a watch list (type IP) with one entry, lists the watch lists, reads the entry back by its value, counts the entries, and, when cleanup is on, deletes the watch list it created (which removes its entries). The run only changes the list it created.",
+          "isActive": true,
+          "debug": false,
+          "singleRecordExecution": false,
+          "remoteExecutableFlag": 0,
+          "parameters": [],
+          "synchronous": false,
+          "lastModifyDate": 1796686586,
+          "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
+          "versions": [],
+          "triggerStep": "/api/3/workflow_steps/bac7fc77-a6fa-505a-8bb1-fbefe0f71e0c",
+          "steps": [
+            {
+              "@type": "WorkflowStep",
+              "name": "Start",
+              "description": null,
+              "arguments": {
+                "inputVariables": [
+                  {
+                    "name": "group_name",
+                    "label": "Watch list name (created by this run)",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "entry_value",
+                    "label": "Entry value (an IP address)",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "cleanup",
+                    "label": "Delete the watch list at the end",
+                    "formType": "checkbox",
+                    "dataType": "checkbox",
+                    "type": "boolean"
+                  }
+                ],
+                "title": "FortiSIEM: Watch List Lifecycle",
+                "resources": [
+                  "alerts"
+                ],
+                "route": "a1063b13-515f-5117-ab38-d42509e36ea4",
+                "step_variables": {
+                  "input": {
+                    "params": {
+                      "group_name": "{{vars.request.data[\"group_name\"]}}",
+                      "entry_value": "{{vars.request.data[\"entry_value\"]}}",
+                      "cleanup": "{{vars.request.data[\"cleanup\"]}}"
+                    },
+                    "records": "{{vars.input.records}}"
+                  }
+                },
+                "triggerOnSource": true,
+                "triggerOnReplicate": false,
+                "noRecordExecution": true,
+                "singleRecordExecution": false,
+                "__triggerLimit": true,
+                "executeButtonText": "Execute",
+                "showToasterMessage": {
+                  "visible": false,
+                  "messageVisible": true
+                },
+                "displayConditions": {
+                  "alerts": {
+                    "sort": [],
+                    "limit": 30,
+                    "logic": "AND",
+                    "filters": []
+                  }
+                }
+              },
+              "status": null,
+              "top": "120",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/f414d039-bb0d-4e59-9c39-a8f1e880b18a",
+              "group": null,
+              "uuid": "bac7fc77-a6fa-505a-8bb1-fbefe0f71e0c"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Create Watch List",
+              "description": null,
+              "arguments": {
+                "connector": "fortinet-fortisiemv2",
+                "operation": "create_watchlist_group",
+                "params": {
+                  "json_object": "{\"displayName\": \"{{ vars.input.params.group_name }}\", \"type\": \"IP\", \"entries\": [{\"entryValue\": \"{{ vars.input.params.entry_value }}\", \"dataCreationType\": \"USER\"}]}"
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Create Watch List",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "250",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "3eb0d38b-d545-5c4f-bae5-36d5463d8626"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "List Watch Lists",
+              "description": null,
+              "arguments": {
+                "connector": "fortinet-fortisiemv2",
+                "operation": "get_watch_lists",
+                "params": {
+                  "get_watch_list_by": "Get All Watch Lists"
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Get Watch Lists",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "380",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "7af067c9-a9a5-5c84-8611-e049d4308ed2"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Read Entry",
+              "description": null,
+              "arguments": {
+                "connector": "fortinet-fortisiemv2",
+                "operation": "get_watch_lists",
+                "params": {
+                  "get_watch_list_by": "By Watch List Entry Value",
+                  "entryValue": "{{ vars.input.params.entry_value }}"
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Get Watch Lists",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "510",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "4fe2d461-1c18-57cb-ae12-d8265482f13b"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Count Entries",
+              "description": null,
+              "arguments": {
+                "connector": "fortinet-fortisiemv2",
+                "operation": "get_watch_list_entries_count",
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Get Watch List Entries Count",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "640",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "bc3e0b68-51cc-5f28-9696-b8a75d16d269"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Cleanup Check",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "cleanup on",
+                    "condition": "{{ vars.input.params.cleanup == true or (vars.input.params.cleanup | string | lower) in ['true', 'on', 'yes'] }}",
+                    "step_iri": "/api/3/workflow_steps/52b46b41-5d54-5fa0-b945-22d3dc113b8a",
+                    "step_name": "Delete Watch List"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/6d9a4913-c086-50b4-a056-a63bd0bcdce9",
+                    "step_name": "Summarise Watch List"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "770",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "80cd05ee-ac2d-5860-aebd-94efd88f6cd9"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Delete Watch List",
+              "description": null,
+              "arguments": {
+                "connector": "fortinet-fortisiemv2",
+                "operation": "delete_watch_list",
+                "params": {
+                  "watch_list_ids": "{{ vars.steps.Create_Watch_List.data.response[0].id | default('') }}"
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Delete Watch List",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "900",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "52b46b41-5d54-5fa0-b945-22d3dc113b8a"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarise Watch List",
+              "description": null,
+              "arguments": {
+                "outcome": "Watch list {{ vars.input.params.group_name }} created with entry {{ vars.input.params.entry_value }}; entry read back: {{ vars.steps.Read_Entry.data | default([]) | length }} match(es); entry count {{ vars.steps.Count_Entries.data | default('unavailable') }}. Cleanup requested: {{ vars.input.params.cleanup }}."
+              },
+              "status": null,
+              "top": "1030",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "6d9a4913-c086-50b4-a056-a63bd0bcdce9"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "End",
+              "description": null,
+              "arguments": {
+                "connector": "cyops_utilities",
+                "operation": "no_op",
+                "config": "",
+                "params": {},
+                "version": "3.7.2",
+                "name": "Utilities",
+                "operationTitle": "Utils: No Operation",
+                "step_variables": [],
+                "pickFromTenant": false
+              },
+              "status": null,
+              "top": "1160",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "1449f1ec-6079-5b61-bb21-2ee407a070f9"
+            }
+          ],
+          "routes": [
+            {
+              "@type": "WorkflowRoute",
+              "name": "Start -> Create Watch List",
+              "targetStep": "/api/3/workflow_steps/3eb0d38b-d545-5c4f-bae5-36d5463d8626",
+              "sourceStep": "/api/3/workflow_steps/bac7fc77-a6fa-505a-8bb1-fbefe0f71e0c",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "783cfaae-874d-5b1e-ab82-8b0c60da7426"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Create Watch List -> List Watch Lists",
+              "targetStep": "/api/3/workflow_steps/7af067c9-a9a5-5c84-8611-e049d4308ed2",
+              "sourceStep": "/api/3/workflow_steps/3eb0d38b-d545-5c4f-bae5-36d5463d8626",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "1812589d-b63c-5d8b-80b8-c71fc3c085ff"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "List Watch Lists -> Read Entry",
+              "targetStep": "/api/3/workflow_steps/4fe2d461-1c18-57cb-ae12-d8265482f13b",
+              "sourceStep": "/api/3/workflow_steps/7af067c9-a9a5-5c84-8611-e049d4308ed2",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "8eef42c1-453f-5576-bbd0-a0089b06d0e6"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Read Entry -> Count Entries",
+              "targetStep": "/api/3/workflow_steps/bc3e0b68-51cc-5f28-9696-b8a75d16d269",
+              "sourceStep": "/api/3/workflow_steps/4fe2d461-1c18-57cb-ae12-d8265482f13b",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "795c45fd-3ef3-5e0b-a624-e35a6780583f"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Count Entries -> Cleanup Check",
+              "targetStep": "/api/3/workflow_steps/80cd05ee-ac2d-5860-aebd-94efd88f6cd9",
+              "sourceStep": "/api/3/workflow_steps/bc3e0b68-51cc-5f28-9696-b8a75d16d269",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "d6338957-7d8e-58aa-9a4f-61180b9c3e40"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Cleanup Check -> Delete Watch List",
+              "targetStep": "/api/3/workflow_steps/52b46b41-5d54-5fa0-b945-22d3dc113b8a",
+              "sourceStep": "/api/3/workflow_steps/80cd05ee-ac2d-5860-aebd-94efd88f6cd9",
+              "label": "cleanup on",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "11a995ad-9337-5cfc-b692-276904bc4736"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Cleanup Check -> Summarise Watch List",
+              "targetStep": "/api/3/workflow_steps/6d9a4913-c086-50b4-a056-a63bd0bcdce9",
+              "sourceStep": "/api/3/workflow_steps/80cd05ee-ac2d-5860-aebd-94efd88f6cd9",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "e6a6f348-449f-5eff-8c8e-d1d64f5e6b69"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Delete Watch List -> Summarise Watch List",
+              "targetStep": "/api/3/workflow_steps/6d9a4913-c086-50b4-a056-a63bd0bcdce9",
+              "sourceStep": "/api/3/workflow_steps/52b46b41-5d54-5fa0-b945-22d3dc113b8a",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "0d509a0a-40af-58b2-89d5-7b9fb46605dc"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarise Watch List -> End",
+              "targetStep": "/api/3/workflow_steps/1449f1ec-6079-5b61-bb21-2ee407a070f9",
+              "sourceStep": "/api/3/workflow_steps/6d9a4913-c086-50b4-a056-a63bd0bcdce9",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "f4a15bcb-e2b0-500d-a954-6e1a611db47a"
+            }
+          ],
+          "groups": [],
+          "priority": "/api/3/picklists/9e8d41e4-8ada-4a2c-bd02-07f62c6d0a00",
+          "playbookOrigin": null,
+          "isEditable": true,
+          "uuid": "6e37ce8a-3a59-5595-96aa-953cda7f4fc3",
+          "owners": [],
+          "isPrivate": false
+        },
+        {
+          "@type": "Workflow",
+          "name": "FortiSIEM: Lookup Table Allow-List Refresh",
+          "aliasName": null,
+          "tag": "#Fortinet FortiSIEM",
+          "recordTags": [],
+          "description": "Problem solved: a SIEM rule compares against a lookup table that is maintained by hand and goes stale. Creates a lookup table from the column list, imports rows from a file, waits for the import task to finish, reads the rows back and checks the count, then updates one row and deletes it, showing the table can be kept current. Works only on the table it created.",
+          "isActive": true,
+          "debug": false,
+          "singleRecordExecution": false,
+          "remoteExecutableFlag": 0,
+          "parameters": [],
+          "synchronous": false,
+          "lastModifyDate": 1796686586,
+          "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
+          "versions": [],
+          "triggerStep": "/api/3/workflow_steps/2d3a1b39-0a64-5280-bb67-e6bc239c9a6b",
+          "steps": [
+            {
+              "@type": "WorkflowStep",
+              "name": "Start",
+              "description": null,
+              "arguments": {
+                "inputVariables": [
+                  {
+                    "name": "table_name",
+                    "label": "Lookup table name (created by this run)",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "import_file",
+                    "label": "Import file (name as uploaded to FortiSIEM)",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "key_value",
+                    "label": "Key value to update and delete",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  }
+                ],
+                "title": "FortiSIEM: Lookup Table Allow-List Refresh",
+                "resources": [
+                  "alerts"
+                ],
+                "route": "56eef55c-4718-5723-b476-402ab1275dfa",
+                "step_variables": {
+                  "input": {
+                    "params": {
+                      "table_name": "{{vars.request.data[\"table_name\"]}}",
+                      "import_file": "{{vars.request.data[\"import_file\"]}}",
+                      "key_value": "{{vars.request.data[\"key_value\"]}}"
+                    },
+                    "records": "{{vars.input.records}}"
+                  }
+                },
+                "triggerOnSource": true,
+                "triggerOnReplicate": false,
+                "noRecordExecution": true,
+                "singleRecordExecution": false,
+                "__triggerLimit": true,
+                "executeButtonText": "Execute",
+                "showToasterMessage": {
+                  "visible": false,
+                  "messageVisible": true
+                },
+                "displayConditions": {
+                  "alerts": {
+                    "sort": [],
+                    "limit": 30,
+                    "logic": "AND",
+                    "filters": []
+                  }
+                }
+              },
+              "status": null,
+              "top": "120",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/f414d039-bb0d-4e59-9c39-a8f1e880b18a",
+              "group": null,
+              "uuid": "2d3a1b39-0a64-5280-bb67-e6bc239c9a6b"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Create Table",
+              "description": null,
+              "arguments": {
+                "connector": "fortinet-fortisiemv2",
+                "operation": "create_lookup_table",
+                "params": {
+                  "name": "{{ vars.input.params.table_name }}",
+                  "columnList": "[{\"name\": \"host\", \"type\": \"string\"}, {\"name\": \"owner\", \"type\": \"string\"}]",
+                  "description": "Created by a sample playbook run"
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Create Lookup Table",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "250",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "b740ccb9-229e-53ec-aa60-561a9b9507a1"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Import Rows",
+              "description": null,
+              "arguments": {
+                "connector": "fortinet-fortisiemv2",
+                "operation": "import_lookup_table_data",
+                "params": {
+                  "input": "{{ vars.input.params.import_file }}",
+                  "lookupTableId": "{{ vars.steps.Create_Table.data.id | default('') }}",
+                  "mapping": "{\"host\": 0, \"owner\": 1}",
+                  "skipHeader": true,
+                  "updateType": "Append"
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Import Lookup Table Data",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "380",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "9a6bca3c-f260-5c38-be7e-0765ee4f71a4"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Check Import",
+              "description": null,
+              "arguments": {
+                "connector": "fortinet-fortisiemv2",
+                "operation": "check_import_task_status",
+                "params": {
+                  "lookupTableId": "{{ vars.steps.Create_Table.data.id | default('') }}",
+                  "taskId": "{{ vars.steps.Import_Rows.data.taskId | default('') }}"
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Check Import Task Status",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "510",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "19d83734-cca1-5a02-a953-9182de805d91"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Read Rows",
+              "description": null,
+              "arguments": {
+                "connector": "fortinet-fortisiemv2",
+                "operation": "get_lookup_table_data",
+                "params": {
+                  "lookupTableId": "{{ vars.steps.Create_Table.data.id | default('') }}",
+                  "size": 100
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Get Lookup Table Data",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "640",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "313e2666-f6c4-5e04-95d3-d89e0f8ffcbd"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Update Row",
+              "description": null,
+              "arguments": {
+                "connector": "fortinet-fortisiemv2",
+                "operation": "update_lookup_table_data",
+                "params": {
+                  "lookupTableId": "{{ vars.steps.Create_Table.data.id | default('') }}",
+                  "key": "{{ vars.input.params.key_value }}",
+                  "columnData": "{\"owner\": \"rotated by playbook\"}"
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Update Lookup Table Data",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "770",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "45569dce-8721-593a-a54c-9efb886e519c"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Delete Row",
+              "description": null,
+              "arguments": {
+                "connector": "fortinet-fortisiemv2",
+                "operation": "delete_lookup_table_data",
+                "params": {
+                  "lookupTableId": "{{ vars.steps.Create_Table.data.id | default('') }}",
+                  "keys_data": "[\"{{ vars.input.params.key_value }}\"]"
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Delete Lookup Table Data",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "900",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "e405fd3c-7dc3-5c8d-b5df-ab8bc5b754da"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Delete Table",
+              "description": null,
+              "arguments": {
+                "connector": "fortinet-fortisiemv2",
+                "operation": "delete_lookup_table",
+                "params": {
+                  "lookupTableId": "{{ vars.steps.Create_Table.data.id | default('') }}"
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Delete Lookup Table",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "1030",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "e2c7f7a1-639e-54a0-bb13-c2f02e7057eb"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarise Table",
+              "description": null,
+              "arguments": {
+                "outcome": "Lookup table {{ vars.input.params.table_name }}: import task {{ vars.steps.Check_Import.data.status | default('unknown') }}, {{ vars.steps.Read_Rows.data | default([]) | length }} row(s) read back, row {{ vars.input.params.key_value }} updated and removed, table deleted."
+              },
+              "status": null,
+              "top": "1160",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "ecf55e68-522e-5381-bcde-026db57bc20b"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "End",
+              "description": null,
+              "arguments": {
+                "connector": "cyops_utilities",
+                "operation": "no_op",
+                "config": "",
+                "params": {},
+                "version": "3.7.2",
+                "name": "Utilities",
+                "operationTitle": "Utils: No Operation",
+                "step_variables": [],
+                "pickFromTenant": false
+              },
+              "status": null,
+              "top": "1290",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "d13118f5-943c-51da-9736-3a339a0b7d60"
+            }
+          ],
+          "routes": [
+            {
+              "@type": "WorkflowRoute",
+              "name": "Start -> Create Table",
+              "targetStep": "/api/3/workflow_steps/b740ccb9-229e-53ec-aa60-561a9b9507a1",
+              "sourceStep": "/api/3/workflow_steps/2d3a1b39-0a64-5280-bb67-e6bc239c9a6b",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "0aaa84f5-fa00-5cb2-bc47-cc952961df1f"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Create Table -> Import Rows",
+              "targetStep": "/api/3/workflow_steps/9a6bca3c-f260-5c38-be7e-0765ee4f71a4",
+              "sourceStep": "/api/3/workflow_steps/b740ccb9-229e-53ec-aa60-561a9b9507a1",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "ec5a1b75-727a-5e8d-916b-b905480f3792"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Import Rows -> Check Import",
+              "targetStep": "/api/3/workflow_steps/19d83734-cca1-5a02-a953-9182de805d91",
+              "sourceStep": "/api/3/workflow_steps/9a6bca3c-f260-5c38-be7e-0765ee4f71a4",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "69e699a9-c0d3-5cbb-bd4e-2cd26189a0ee"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Check Import -> Read Rows",
+              "targetStep": "/api/3/workflow_steps/313e2666-f6c4-5e04-95d3-d89e0f8ffcbd",
+              "sourceStep": "/api/3/workflow_steps/19d83734-cca1-5a02-a953-9182de805d91",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "cb59223c-143f-5913-aa77-c4d744bf3cca"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Read Rows -> Update Row",
+              "targetStep": "/api/3/workflow_steps/45569dce-8721-593a-a54c-9efb886e519c",
+              "sourceStep": "/api/3/workflow_steps/313e2666-f6c4-5e04-95d3-d89e0f8ffcbd",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "4e955fcd-ccb2-5fa9-9803-6b024bfff067"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Update Row -> Delete Row",
+              "targetStep": "/api/3/workflow_steps/e405fd3c-7dc3-5c8d-b5df-ab8bc5b754da",
+              "sourceStep": "/api/3/workflow_steps/45569dce-8721-593a-a54c-9efb886e519c",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "d6e7582d-34b0-555e-9df3-605208c46a60"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Delete Row -> Delete Table",
+              "targetStep": "/api/3/workflow_steps/e2c7f7a1-639e-54a0-bb13-c2f02e7057eb",
+              "sourceStep": "/api/3/workflow_steps/e405fd3c-7dc3-5c8d-b5df-ab8bc5b754da",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "afd9bcea-c2a5-5a2f-8c75-453af45e83a9"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Delete Table -> Summarise Table",
+              "targetStep": "/api/3/workflow_steps/ecf55e68-522e-5381-bcde-026db57bc20b",
+              "sourceStep": "/api/3/workflow_steps/e2c7f7a1-639e-54a0-bb13-c2f02e7057eb",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "c02467b1-20fa-55cc-8b6e-ae935baa5f87"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarise Table -> End",
+              "targetStep": "/api/3/workflow_steps/d13118f5-943c-51da-9736-3a339a0b7d60",
+              "sourceStep": "/api/3/workflow_steps/ecf55e68-522e-5381-bcde-026db57bc20b",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "4c294765-2746-5185-8085-3c1e3d7d9730"
+            }
+          ],
+          "groups": [],
+          "priority": "/api/3/picklists/9e8d41e4-8ada-4a2c-bd02-07f62c6d0a00",
+          "playbookOrigin": null,
+          "isEditable": true,
+          "uuid": "ccfeaea2-966a-5a1b-afd6-96a95b06194f",
+          "owners": [],
+          "isPrivate": false
+        },
+        {
+          "@type": "Workflow",
+          "name": "FortiSIEM: Entity Context Check",
+          "aliasName": null,
+          "tag": "#Fortinet FortiSIEM",
+          "recordTags": [],
+          "description": "Problem solved: before blocking or escalating a host, user or IP, the analyst needs the context FortiSIEM already knows: the monitored device record, the directory context, and the organisation it belongs to. Reads the context for the three entity kinds and the device record for the address, and writes one summary.",
+          "isActive": true,
+          "debug": false,
+          "singleRecordExecution": false,
+          "remoteExecutableFlag": 0,
+          "parameters": [],
+          "synchronous": false,
+          "lastModifyDate": 1796686586,
+          "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
+          "versions": [],
+          "triggerStep": "/api/3/workflow_steps/35914595-1b82-56a2-a242-961c4ebb5421",
+          "steps": [
+            {
+              "@type": "WorkflowStep",
+              "name": "Start",
+              "description": null,
+              "arguments": {
+                "inputVariables": [
+                  {
+                    "name": "ip",
+                    "label": "IP address",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "host",
+                    "label": "Host name",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "user",
+                    "label": "User name",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  }
+                ],
+                "title": "FortiSIEM: Entity Context Check",
+                "resources": [
+                  "alerts"
+                ],
+                "route": "66947ea8-930a-52e2-b1b8-c0086e518f8c",
+                "step_variables": {
+                  "input": {
+                    "params": {
+                      "ip": "{{vars.request.data[\"ip\"]}}",
+                      "host": "{{vars.request.data[\"host\"]}}",
+                      "user": "{{vars.request.data[\"user\"]}}"
+                    },
+                    "records": "{{vars.input.records}}"
+                  }
+                },
+                "triggerOnSource": true,
+                "triggerOnReplicate": false,
+                "noRecordExecution": true,
+                "singleRecordExecution": false,
+                "__triggerLimit": true,
+                "executeButtonText": "Execute",
+                "showToasterMessage": {
+                  "visible": false,
+                  "messageVisible": true
+                },
+                "displayConditions": {
+                  "alerts": {
+                    "sort": [],
+                    "limit": 30,
+                    "logic": "AND",
+                    "filters": []
+                  }
+                }
+              },
+              "status": null,
+              "top": "120",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/f414d039-bb0d-4e59-9c39-a8f1e880b18a",
+              "group": null,
+              "uuid": "35914595-1b82-56a2-a242-961c4ebb5421"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Get Device Info",
+              "description": null,
+              "arguments": {
+                "ignore_errors": true,
+                "connector": "fortinet-fortisiemv2",
+                "operation": "get_device_info",
+                "params": {
+                  "ip": "{{ vars.input.params.ip }}"
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Get Device Information",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "250",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "2ace4749-e1f4-5701-afe3-30234f8916f6"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Get Device By Address",
+              "description": null,
+              "arguments": {
+                "ignore_errors": true,
+                "connector": "fortinet-fortisiemv2",
+                "operation": "get_devices_details_in_address",
+                "params": {
+                  "includeIps": "{{ vars.input.params.ip }}"
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Get All Devices For Specified IP Address Range",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "380",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "d1d82ef7-4d19-52ae-b6f9-c26473932141"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Get Host Context",
+              "description": null,
+              "arguments": {
+                "ignore_errors": true,
+                "connector": "fortinet-fortisiemv2",
+                "operation": "get_host_context",
+                "params": {
+                  "value": "{{ vars.input.params.host }}"
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Get Host Context",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "510",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "b007fcc8-4eb9-5f1d-8b1d-23f283f28ae2"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Get User Context",
+              "description": null,
+              "arguments": {
+                "ignore_errors": true,
+                "connector": "fortinet-fortisiemv2",
+                "operation": "get_user_context",
+                "params": {
+                  "value": "{{ vars.input.params.user }}"
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Get User Context",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "640",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "e0964e7d-06c8-5480-accf-7f37660305ea"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Get IP Context",
+              "description": null,
+              "arguments": {
+                "ignore_errors": true,
+                "connector": "fortinet-fortisiemv2",
+                "operation": "get_ip_context",
+                "params": {
+                  "value": "{{ vars.input.params.ip }}"
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Get IP Context",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "770",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "0f3e8047-4a98-525b-984f-9a0aba71b779"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Write Context Summary",
+              "description": null,
+              "arguments": {
+                "outcome": "Context for ip {{ vars.input.params.ip }}, host {{ vars.input.params.host }}, user {{ vars.input.params.user }}. Device record: {{ vars.steps.Get_Device_Info.data | default({}) | tojson }}. Devices at address: {{ vars.steps.Get_Device_By_Address.data | default([]) | length }}. Host context: {{ vars.steps.Get_Host_Context.data | default({}) | tojson }}. User context: {{ vars.steps.Get_User_Context.data | default({}) | tojson }}. IP context: {{ vars.steps.Get_IP_Context.data | default({}) | tojson }}."
+              },
+              "status": null,
+              "top": "900",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "e07ee924-f649-5dc7-9e2c-e5f9ab7b6bfb"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "End",
+              "description": null,
+              "arguments": {
+                "connector": "cyops_utilities",
+                "operation": "no_op",
+                "config": "",
+                "params": {},
+                "version": "3.7.2",
+                "name": "Utilities",
+                "operationTitle": "Utils: No Operation",
+                "step_variables": [],
+                "pickFromTenant": false
+              },
+              "status": null,
+              "top": "1030",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "385eea44-24e1-5e62-99fa-e4b8ab3b47a9"
+            }
+          ],
+          "routes": [
+            {
+              "@type": "WorkflowRoute",
+              "name": "Start -> Get Device Info",
+              "targetStep": "/api/3/workflow_steps/2ace4749-e1f4-5701-afe3-30234f8916f6",
+              "sourceStep": "/api/3/workflow_steps/35914595-1b82-56a2-a242-961c4ebb5421",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "4976bb91-08fb-54d3-b3f4-93e3562daa60"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Get Device Info -> Get Device By Address",
+              "targetStep": "/api/3/workflow_steps/d1d82ef7-4d19-52ae-b6f9-c26473932141",
+              "sourceStep": "/api/3/workflow_steps/2ace4749-e1f4-5701-afe3-30234f8916f6",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "3f072107-3ffa-5ed7-9ec8-a2ef5349c190"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Get Device By Address -> Get Host Context",
+              "targetStep": "/api/3/workflow_steps/b007fcc8-4eb9-5f1d-8b1d-23f283f28ae2",
+              "sourceStep": "/api/3/workflow_steps/d1d82ef7-4d19-52ae-b6f9-c26473932141",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "60ef1692-defc-507b-b761-8f7a38292b82"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Get Host Context -> Get User Context",
+              "targetStep": "/api/3/workflow_steps/e0964e7d-06c8-5480-accf-7f37660305ea",
+              "sourceStep": "/api/3/workflow_steps/b007fcc8-4eb9-5f1d-8b1d-23f283f28ae2",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "5c0e8dd7-a9e3-502c-93a7-7f1da3e2edc8"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Get User Context -> Get IP Context",
+              "targetStep": "/api/3/workflow_steps/0f3e8047-4a98-525b-984f-9a0aba71b779",
+              "sourceStep": "/api/3/workflow_steps/e0964e7d-06c8-5480-accf-7f37660305ea",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "bd1328f3-569e-51c7-b5c8-e206dc67284f"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Get IP Context -> Write Context Summary",
+              "targetStep": "/api/3/workflow_steps/e07ee924-f649-5dc7-9e2c-e5f9ab7b6bfb",
+              "sourceStep": "/api/3/workflow_steps/0f3e8047-4a98-525b-984f-9a0aba71b779",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "31659ce6-f313-57eb-ad96-05319f8cb79e"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Write Context Summary -> End",
+              "targetStep": "/api/3/workflow_steps/385eea44-24e1-5e62-99fa-e4b8ab3b47a9",
+              "sourceStep": "/api/3/workflow_steps/e07ee924-f649-5dc7-9e2c-e5f9ab7b6bfb",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "0264b739-212a-5a83-880d-065e4ae34fec"
+            }
+          ],
+          "groups": [],
+          "priority": "/api/3/picklists/9e8d41e4-8ada-4a2c-bd02-07f62c6d0a00",
+          "playbookOrigin": null,
+          "isEditable": true,
+          "uuid": "bf0d167f-e7ec-5103-b2e9-407edf691260",
+          "owners": [],
+          "isPrivate": false
+        },
+        {
+          "@type": "Workflow",
+          "name": "FortiSIEM: Case Queue Review",
+          "aliasName": null,
+          "tag": "#Fortinet FortiSIEM",
+          "recordTags": [],
+          "description": "Problem solved: cases sit unassigned and high-severity cases go stale without anyone noticing. Lists open cases with their severity and assignee, lists the analysts available, and writes a queue report showing how many high-severity cases have no assignee, with the case field schema to use when re-assigning. Read only.",
+          "isActive": true,
+          "debug": false,
+          "singleRecordExecution": false,
+          "remoteExecutableFlag": 0,
+          "parameters": [],
+          "synchronous": false,
+          "lastModifyDate": 1796686586,
+          "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
+          "versions": [],
+          "triggerStep": "/api/3/workflow_steps/aa198a20-43b0-5aa8-8ee3-32b6274d34f0",
+          "steps": [
+            {
+              "@type": "WorkflowStep",
+              "name": "Start",
+              "description": null,
+              "arguments": {
+                "inputVariables": [
+                  {
+                    "name": "organization",
+                    "label": "Organization (blank = all)",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  }
+                ],
+                "title": "FortiSIEM: Case Queue Review",
+                "resources": [
+                  "alerts"
+                ],
+                "route": "1fe562b2-9e6c-5fd5-8647-de677dc85723",
+                "step_variables": {
+                  "input": {
+                    "params": {
+                      "organization": "{{vars.request.data[\"organization\"]}}"
+                    },
+                    "records": "{{vars.input.records}}"
+                  }
+                },
+                "triggerOnSource": true,
+                "triggerOnReplicate": false,
+                "noRecordExecution": true,
+                "singleRecordExecution": false,
+                "__triggerLimit": true,
+                "executeButtonText": "Execute",
+                "showToasterMessage": {
+                  "visible": false,
+                  "messageVisible": true
+                },
+                "displayConditions": {
+                  "alerts": {
+                    "sort": [],
+                    "limit": 30,
+                    "logic": "AND",
+                    "filters": []
+                  }
+                }
+              },
+              "status": null,
+              "top": "120",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/f414d039-bb0d-4e59-9c39-a8f1e880b18a",
+              "group": null,
+              "uuid": "aa198a20-43b0-5aa8-8ee3-32b6274d34f0"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Get Field Schema",
+              "description": null,
+              "arguments": {
+                "connector": "fortinet-fortisiemv2",
+                "operation": "get_case_field_schema",
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Get Case Field Schema",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "250",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "cbf54eb9-960e-5d7f-8216-86b1d4fa6570"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "List Open Cases",
+              "description": null,
+              "arguments": {
+                "connector": "fortinet-fortisiemv2",
+                "operation": "get_list_cases",
+                "params": {
+                  "selectFields": "Case_ID,Case_Title,Severity,Assignee,Closed",
+                  "size": 100
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Get List Cases",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "380",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "7dc6ce10-bebb-5105-a403-8fcfa6c33bc1"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Get Analysts",
+              "description": null,
+              "arguments": {
+                "connector": "fortinet-fortisiemv2",
+                "operation": "get_case_analysts",
+                "params": {
+                  "organization": "{{ vars.input.params.organization }}"
+                },
+                "version": "6.1.6",
+                "name": "Fortinet FortiSIEM v2",
+                "operationTitle": "Get Case Analysts",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "510",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "ade851d2-d89a-56d4-ac15-5e3bf76b8ec1"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Count Queue",
+              "description": null,
+              "arguments": {
+                "open_cases": "{{ vars.steps.List_Open_Cases.data | default([]) | selectattr('Closed', 'none') | list | length }}",
+                "unassigned_high": "{{ vars.steps.List_Open_Cases.data | default([]) | selectattr('Closed', 'none') | selectattr('Severity', 'in', ['High', 'Critical']) | rejectattr('Assignee') | list | length }}"
+              },
+              "status": null,
+              "top": "640",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "27e8fff7-6e53-58c1-9030-b6a8359f0ce3"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Queue Needs Action",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "unassigned high severity",
+                    "condition": "{{ (vars.unassigned_high | int) > 0 }}",
+                    "step_iri": "/api/3/workflow_steps/a38a9c28-793e-58a1-8667-06552e515ff7",
+                    "step_name": "Report Needs Action"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/e338b0b5-e719-5e60-b548-00605fa2836c",
+                    "step_name": "Report Clear"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "770",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "12c5b6c7-e0f4-5fc5-a0a3-33727ed822e3"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Report Needs Action",
+              "description": null,
+              "arguments": {
+                "outcome": "{{ vars.open_cases }} open case(s); {{ vars.unassigned_high }} High or Critical case(s) have no assignee. Analysts available: {{ vars.steps.Get_Analysts.data | default([]) | length }}. Re-assign with the Update Cases operation using the Case_ID in the list."
+              },
+              "status": null,
+              "top": "900",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "a38a9c28-793e-58a1-8667-06552e515ff7"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Report Clear",
+              "description": null,
+              "arguments": {
+                "outcome": "{{ vars.open_cases }} open case(s); every High or Critical case has an assignee."
+              },
+              "status": null,
+              "top": "900",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "e338b0b5-e719-5e60-b548-00605fa2836c"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "End",
+              "description": null,
+              "arguments": {
+                "connector": "cyops_utilities",
+                "operation": "no_op",
+                "config": "",
+                "params": {},
+                "version": "3.7.2",
+                "name": "Utilities",
+                "operationTitle": "Utils: No Operation",
+                "step_variables": [],
+                "pickFromTenant": false
+              },
+              "status": null,
+              "top": "1030",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "ea2661bc-d588-534f-a66c-8dceb5470555"
+            }
+          ],
+          "routes": [
+            {
+              "@type": "WorkflowRoute",
+              "name": "Start -> Get Field Schema",
+              "targetStep": "/api/3/workflow_steps/cbf54eb9-960e-5d7f-8216-86b1d4fa6570",
+              "sourceStep": "/api/3/workflow_steps/aa198a20-43b0-5aa8-8ee3-32b6274d34f0",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "f2fca99b-430f-5ff9-95c3-53a18d287fc2"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Get Field Schema -> List Open Cases",
+              "targetStep": "/api/3/workflow_steps/7dc6ce10-bebb-5105-a403-8fcfa6c33bc1",
+              "sourceStep": "/api/3/workflow_steps/cbf54eb9-960e-5d7f-8216-86b1d4fa6570",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "5f6b0456-2e71-5588-aff1-8f5d14d93af8"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "List Open Cases -> Get Analysts",
+              "targetStep": "/api/3/workflow_steps/ade851d2-d89a-56d4-ac15-5e3bf76b8ec1",
+              "sourceStep": "/api/3/workflow_steps/7dc6ce10-bebb-5105-a403-8fcfa6c33bc1",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "bba280ce-4b14-5c63-baa3-b2bde64ca446"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Get Analysts -> Count Queue",
+              "targetStep": "/api/3/workflow_steps/27e8fff7-6e53-58c1-9030-b6a8359f0ce3",
+              "sourceStep": "/api/3/workflow_steps/ade851d2-d89a-56d4-ac15-5e3bf76b8ec1",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "836ae532-024d-5315-85ef-346ade05d02b"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Count Queue -> Queue Needs Action",
+              "targetStep": "/api/3/workflow_steps/12c5b6c7-e0f4-5fc5-a0a3-33727ed822e3",
+              "sourceStep": "/api/3/workflow_steps/27e8fff7-6e53-58c1-9030-b6a8359f0ce3",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "e9d5b4a1-9d03-577f-b815-228a9c968aae"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Queue Needs Action -> Report Needs Action",
+              "targetStep": "/api/3/workflow_steps/a38a9c28-793e-58a1-8667-06552e515ff7",
+              "sourceStep": "/api/3/workflow_steps/12c5b6c7-e0f4-5fc5-a0a3-33727ed822e3",
+              "label": "unassigned high severity",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "e0001ee0-fc21-5e77-850c-97a8b2b54af6"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Queue Needs Action -> Report Clear",
+              "targetStep": "/api/3/workflow_steps/e338b0b5-e719-5e60-b548-00605fa2836c",
+              "sourceStep": "/api/3/workflow_steps/12c5b6c7-e0f4-5fc5-a0a3-33727ed822e3",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "36770aa2-4850-5dd7-aaf5-b688dba7a953"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Report Needs Action -> End",
+              "targetStep": "/api/3/workflow_steps/ea2661bc-d588-534f-a66c-8dceb5470555",
+              "sourceStep": "/api/3/workflow_steps/a38a9c28-793e-58a1-8667-06552e515ff7",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "c5458b94-436d-5f29-b4c0-3269ffa4980d"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Report Clear -> End",
+              "targetStep": "/api/3/workflow_steps/ea2661bc-d588-534f-a66c-8dceb5470555",
+              "sourceStep": "/api/3/workflow_steps/e338b0b5-e719-5e60-b548-00605fa2836c",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "3f57ced2-66b3-51aa-bbe1-0cdd4501352d"
+            }
+          ],
+          "groups": [],
+          "priority": "/api/3/picklists/9e8d41e4-8ada-4a2c-bd02-07f62c6d0a00",
+          "playbookOrigin": null,
+          "isEditable": true,
+          "uuid": "9c1d7840-96d2-5f41-8df1-6eadad4d1e8a",
+          "owners": [],
+          "isPrivate": false
+        },
         {
           "@type": "Workflow",
           "name": "Investigate Entity",
@@ -36,7 +2381,7 @@
           "remoteExecutableFlag": 0,
           "parameters": [],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/0d04b2f9-d99c-532c-88bc-92276e0fa558",
@@ -75,7 +2420,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "get_incidents_by_entity",
                 "operationTitle": "Get Incidents by Entity",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -101,7 +2446,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "get_entity_context",
                 "operationTitle": "Get Entity Context",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -128,7 +2473,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "get_entity_reputation",
                 "operationTitle": "Get Entity Reputation",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -226,7 +2571,7 @@
           "remoteExecutableFlag": 0,
           "parameters": [],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/1fb47736-bc06-5185-8e13-1206a32c719d",
@@ -261,7 +2606,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "get_ip_context",
                 "operationTitle": "Get IP Context",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -287,7 +2632,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "get_incidents_by_entity",
                 "operationTitle": "Get Incidents by Entity",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -314,7 +2659,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "get_entity_reputation",
                 "operationTitle": "Get Entity Reputation",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -412,7 +2757,7 @@
           "remoteExecutableFlag": 0,
           "parameters": [],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/8f211cd9-4974-5e2a-8f53-44da4a07cc66",
@@ -445,7 +2790,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "get_top_risky_users",
                 "operationTitle": "Get Top 10 Risky Users",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -467,7 +2812,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "get_top_risky_devices",
                 "operationTitle": "Get Top 10 Risky Devices",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -555,7 +2900,7 @@
           "remoteExecutableFlag": 0,
           "parameters": [],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/ae704acc-9ecd-5158-a263-34d70905bfa4",
@@ -592,7 +2937,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "get_incident_with_events",
                 "operationTitle": "Get Incident Details with Events",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -670,7 +3015,7 @@
           "remoteExecutableFlag": 0,
           "parameters": [],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/e6d57b9d-d204-5d06-bc90-f4f56cf32444",
@@ -705,7 +3050,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "get_iocs_for_incidents",
                 "operationTitle": "Get Incident IOCs",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -783,7 +3128,7 @@
           "remoteExecutableFlag": 0,
           "parameters": [],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/105ee19b-6fbd-5862-b2d7-22a6f066df25",
@@ -818,7 +3163,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "get_related_incidents",
                 "operationTitle": "Get Related Incidents",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -896,7 +3241,7 @@
           "remoteExecutableFlag": 0,
           "parameters": [],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/4c39a404-e382-500f-aea6-cd08dfddd8a9",
@@ -931,7 +3276,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "get_trigger_events",
                 "operationTitle": "Get Trigger Events",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -1009,7 +3354,7 @@
           "remoteExecutableFlag": 0,
           "parameters": [],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/24026b94-fca1-5cfc-ab65-81867a500b1b",
@@ -1048,7 +3393,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "update_incident",
                 "operationTitle": "Update Incident",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -1126,7 +3471,7 @@
           "remoteExecutableFlag": 0,
           "parameters": [],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/73f6dd82-4255-541f-bf6f-fb575d820dea",
@@ -1162,7 +3507,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "incident_comment",
                 "operationTitle": "Comment Incident",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -1240,7 +3585,7 @@
           "remoteExecutableFlag": 0,
           "parameters": [],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/630df6cf-f5d4-5dee-a68e-1aab49e6bdce",
@@ -1276,7 +3621,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "clear_incident",
                 "operationTitle": "Clear Incident With Reason",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -1354,7 +3699,7 @@
           "remoteExecutableFlag": 0,
           "parameters": [],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/068ccdd5-98ab-5a64-8d12-a2979ac0bc1b",
@@ -1390,7 +3735,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "update_incident_severity",
                 "operationTitle": "Update Incident Severity",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -1468,7 +3813,7 @@
           "remoteExecutableFlag": 0,
           "parameters": [],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/b2fd6875-356f-56b6-a458-7829b151bd92",
@@ -1503,7 +3848,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "clear_incident_mcp",
                 "operationTitle": "Clear Incident (MCP)",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -1581,7 +3926,7 @@
           "remoteExecutableFlag": 0,
           "parameters": [],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/da171d75-e720-5652-a9c7-5298b27e1e76",
@@ -1611,6 +3956,7 @@
               "arguments": {
                 "config": "",
                 "params": {
+                  "query_type": "Basic Query",
                   "cond": "eventType = 1",
                   "AttrList": "phRecvTime,reptDevIpAddr,eventType,eventName,srcIpAddr,destIpAddr,user,rawEventMsg",
                   "orderby": "phRecvTime DESC",
@@ -1621,7 +3967,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "run_report",
                 "operationTitle": "Run Advanced Search Query",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -1699,7 +4045,7 @@
           "remoteExecutableFlag": 0,
           "parameters": [],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/284c56f5-04a1-5fd3-8f10-da8c0989c384",
@@ -1739,7 +4085,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "search_events",
                 "operationTitle": "Search Events",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -1817,7 +4163,7 @@
           "remoteExecutableFlag": 0,
           "parameters": [],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/a6ac0a6c-668b-5563-84e4-d50d9fe7dbe7",
@@ -1855,7 +4201,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "get_event_details",
                 "operationTitle": "Get Event Details",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -1933,7 +4279,7 @@
           "remoteExecutableFlag": 0,
           "parameters": [],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/4f681f52-3058-5daa-83ac-1e3fd91f0986",
@@ -1968,7 +4314,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "query_postgres",
                 "operationTitle": "Query Postgres",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -2046,7 +4392,7 @@
           "remoteExecutableFlag": 0,
           "parameters": [],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/4cfcf167-a61c-57f5-b45c-e8067028cfe1",
@@ -2081,7 +4427,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "query_clickhouse",
                 "operationTitle": "Query ClickHouse",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -2159,7 +4505,7 @@
           "remoteExecutableFlag": 0,
           "parameters": [],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/537ce526-d6e3-5945-b57c-8ece748d1972",
@@ -2192,7 +4538,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "get_monitored_devices",
                 "operationTitle": "List Monitored Devices and Attributes",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -2270,7 +4616,7 @@
           "remoteExecutableFlag": 0,
           "parameters": [],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/f2c76f0b-01ec-530e-95ee-7a4b7b0e33fb",
@@ -2306,7 +4652,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "get_device_info",
                 "operationTitle": "Get Device Info",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -2384,7 +4730,7 @@
           "remoteExecutableFlag": 0,
           "parameters": [],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/c2017b09-716e-5692-b4e2-6b5d7289a46a",
@@ -2419,7 +4765,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "get_org_name_by_org_id",
                 "operationTitle": "Get Organization Details",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -2497,7 +4843,7 @@
           "remoteExecutableFlag": 0,
           "parameters": [],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/c5dcc8c7-97ee-5712-a502-02eb0b0ad206",
@@ -2532,7 +4878,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "get_watch_lists",
                 "operationTitle": "Get Watch Lists",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -2610,7 +4956,7 @@
           "remoteExecutableFlag": 0,
           "parameters": [],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/410e1ecd-a791-59ac-90dd-4a75fdd61907",
@@ -2643,7 +4989,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "get_monitored_organizations",
                 "operationTitle": "Get Monitored Organizations",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -2721,7 +5067,7 @@
           "remoteExecutableFlag": 0,
           "parameters": [],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/ab2f465a-fe3c-5384-9720-381d7d3caef0",
@@ -2754,7 +5100,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "list_oauth_credentials",
                 "operationTitle": "List OAuth Credentials",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -2832,7 +5178,7 @@
           "remoteExecutableFlag": 0,
           "parameters": [],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/f21c9a31-1524-5ecf-a1db-9aca45540029",
@@ -2867,7 +5213,7 @@
                 "connector": "fortinet-fortisiemv2",
                 "operation": "create_oauth_credential",
                 "operationTitle": "Create OAuth Credential",
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -2952,7 +5298,7 @@
             "overrideIfNoMatch"
           ],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/94870a8d-3bac-560f-9e1c-1c746cfc093c",
@@ -3173,7 +5519,7 @@
           "remoteExecutableFlag": 0,
           "parameters": [],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/78d39fe9-6338-5431-9410-037c515ab4a6",
@@ -3309,7 +5655,7 @@
                   "size": "{{vars.size}}",
                   "use_query_lifecycle": "{{vars.use_query_lifecycle}}"
                 },
-                "version": "6.0.0",
+                "version": "6.1.6",
                 "name": "Fortinet FortiSIEM v2",
                 "step_variables": [],
                 "pickFromTenant": false
@@ -3496,7 +5842,7 @@
           "remoteExecutableFlag": 0,
           "parameters": [],
           "synchronous": false,
-          "lastModifyDate": 1790967464,
+          "lastModifyDate": 1796686586,
           "collection": "/api/3/workflow_collections/a4a84b1e-ea0c-5329-b124-2bd53fdc2755",
           "versions": [],
           "triggerStep": "/api/3/workflow_steps/ad266144-75bf-5e18-949c-bde1b6d6e1d6",
