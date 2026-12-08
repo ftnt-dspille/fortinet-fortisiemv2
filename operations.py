@@ -82,7 +82,12 @@ def get_devices_details(config, params):
 
 
 def get_device_info(config, params):
-    """One CMDB device by access IP. Raises ConnectorError when none is registered there."""
+    """One CMDB device by access IP.
+
+    No device at the address is a normal lookup result, not a failure: the
+    response carries an empty ``device`` with ``found`` false and a message, so a
+    playbook can branch on it and the run does not end in error.
+    """
     from .connections import FortiSIEMError, get_sync_client
     ip = params.get('ip')
     try:
@@ -92,8 +97,12 @@ def get_device_info(config, params):
         logger.exception(err)
         raise ConnectorError(err)
     if device is None:
-        raise ConnectorError('No device is registered at IP address {0}'.format(ip))
-    return {'device': device.raw}
+        return {
+            'device': {},
+            'found': False,
+            'message': 'No device is registered at IP address {0}'.format(ip),
+        }
+    return {'device': device.raw, 'found': True, 'message': ''}
 
 
 def get_monitored_devices(config, params):

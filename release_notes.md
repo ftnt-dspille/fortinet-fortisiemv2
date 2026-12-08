@@ -3,9 +3,10 @@
 - get_devices_details_in_address (and get_devices_details) returns an empty
   device list when no device is at the address or range, instead of raising a
   KeyError on 'device'. The CMDB read now goes through pyfortisiem.
-- get_device_info raises a clear "No device is registered at IP address" error
-  for an unknown IP, instead of returning FortiSIEM's error payload as a
-  successful result.
+- get_device_info returns a clear not-found result for an unknown IP (device
+  empty, found false, message), instead of FortiSIEM's error payload as a
+  successful result. A playbook lookup that finds nothing no longer ends the
+  run in error.
 - search_events filters on a single attribute. A scalar attribute used to be
   skipped, so the search returned unfiltered events. An unsupported attribute
   now fails with a clear error. The event query runs through pyfortisiem.

@@ -7,7 +7,7 @@ ranges only (RFC 5737); no appliance, no network.
 1. get_devices_details_in_address: no matching device -> empty list, not KeyError.
 2. get_incident_details: no time range -> the library still sends one.
 3. search_events: a scalar attribute filters the query like a list does.
-4. get_device_info: unknown IP -> ConnectorError, not an error payload.
+4. get_device_info: unknown IP -> a clear not-found result, not an error payload.
 """
 
 import json
@@ -116,10 +116,12 @@ def test_device_info_found_returns_device_dict(monkeypatch, cfg):
     assert out["device"]["accessIp"] == "192.0.2.10"
 
 
-def test_device_info_unknown_ip_raises_connector_error(monkeypatch, cfg):
+def test_device_info_unknown_ip_is_a_not_found_result(monkeypatch, cfg):
     _use_transport(monkeypatch, lambda r: _text(NO_DEVICE_XML))
-    with pytest.raises(cc.ConnectorError, match="198.51.100.250"):
-        ops.get_device_info(cfg, {"ip": "198.51.100.250", "org": ""})
+    out = ops.get_device_info(cfg, {"ip": "198.51.100.250", "org": ""})
+    assert out["found"] is False
+    assert out["device"] == {}
+    assert "198.51.100.250" in out["message"]
 
 
 # 3. search_events attribute forms --------------------------------------------
