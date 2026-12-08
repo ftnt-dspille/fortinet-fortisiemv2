@@ -1,3 +1,20 @@
+#### 6.1.10
+
+- get_devices_details_in_address (and get_devices_details) returns an empty
+  device list when no device is at the address or range, instead of raising a
+  KeyError on 'device'. The CMDB read now goes through pyfortisiem.
+- get_device_info raises a clear "No device is registered at IP address" error
+  for an unknown IP, instead of returning FortiSIEM's error payload as a
+  successful result.
+- search_events filters on a single attribute. A scalar attribute used to be
+  skipped, so the search returned unfiltered events. An unsupported attribute
+  now fails with a clear error. The event query runs through pyfortisiem.
+- get_incident_details works without a time range. FortiSIEM rejects an
+  incident query with no window, so the lookup now covers the full history
+  unless From/To are given (new optional inputs).
+- Requires pyfortisiem 0.2.1 (incident lookup default window, CMDB and event
+  query methods).
+
 #### 6.1.9
 
 - Sample playbooks: six use-case playbooks chain operations the collection did

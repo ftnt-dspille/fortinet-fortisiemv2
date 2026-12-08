@@ -1,7 +1,7 @@
 {
   "name": "fortinet-fortisiemv2",
   "label": "Fortinet FortiSIEM v2",
-  "version": "6.1.9",
+  "version": "6.1.10",
   "description": "FortiSIEM v2 provides integrations that allow you to query and make changes to the CMDB, query events, and send incident notifications. This revamped connector adds async operations, MCP (Model Context Protocol) investigation tools, and native ingestion support, along with actions like get incidents, comment incident, clear incident, get device details, get monitored organizations, report-related actions, and get all associated events for an incident from FortiSIEM.",
   "publisher": "Fortinet",
   "cs_approved": true,
@@ -512,6 +512,26 @@
           "name": "incidentId",
           "description": "Specify the IDs of incidents, in the CSV or list format, whose details you want to retrieve from the Fortinet FortiSIEM server.",
           "required": true,
+          "editable": true,
+          "visible": true
+        },
+        {
+          "title": "From",
+          "tooltip": "Specify the start DateTime of the window to search for the incidents in.",
+          "type": "datetime",
+          "name": "timeFrom",
+          "description": "(Optional) Specify the start DateTime of the window to search for the incidents in. Leave both From and To empty to search the full incident history.",
+          "required": false,
+          "editable": true,
+          "visible": true
+        },
+        {
+          "title": "To",
+          "tooltip": "Specify the end DateTime of the window to search for the incidents in.",
+          "type": "datetime",
+          "name": "timeTo",
+          "description": "(Optional) Specify the end DateTime of the window to search for the incidents in. Leave both From and To empty to search the full incident history.",
+          "required": false,
           "editable": true,
           "visible": true
         }

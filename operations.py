@@ -62,30 +62,38 @@ def update_attr_data(incident_type, incident, key=None):
 # ---------------------------------------------------------------------------
 
 def get_devices_details(config, params):
-    fortisiem_obj = FortiSIEM(config)
-    params['organization'] = params.get('org', None)
-    endpoint = '/rest/cmdbDeviceInfo/devices'
-    resp = fortisiem_obj.make_rest_call(endpoint, params=params)
-    response = xmltodict.parse(resp)
-    if response.get('response'):
-        return response['response']['error']['description']
-    return response if response.get('devices') else {'devices': {'device': [response['device']]}}
+    """CMDB devices, optionally filtered by organization and/or an IP range.
+
+    Serves both get_devices_details and get_devices_details_in_address. A range
+    that matches no device is an empty list, not an error.
+    """
+    from .connections import FortiSIEMError, get_sync_client
+    try:
+        with get_sync_client(config) as fsm:
+            devices = fsm.cmdb_devices(
+                organization=params.get('org') or None,
+                include_ips=params.get('includeIps') or None,
+                exclude_ips=params.get('excludeIps') or None,
+            )
+    except FortiSIEMError as err:
+        logger.exception(err)
+        raise ConnectorError(err)
+    return {'devices': {'device': [device.raw for device in devices]}}
 
 
 def get_device_info(config, params):
+    """One CMDB device by access IP. Raises ConnectorError when none is registered there."""
+    from .connections import FortiSIEMError, get_sync_client
+    ip = params.get('ip')
     try:
-        fortisiem_obj = FortiSIEM(config)
-        endpoint = '/rest/cmdbDeviceInfo/device'
-        params_dict = {
-            'organization': params.get('org'),
-            'loadDepend': True,
-            'ip': params.get('ip')
-        }
-        resp = fortisiem_obj.make_rest_call(endpoint, params_dict)
-        return xmltodict.parse(resp)
-    except Exception as err:
+        with get_sync_client(config) as fsm:
+            device = fsm.cmdb_device(ip, organization=params.get('org') or None)
+    except FortiSIEMError as err:
         logger.exception(err)
         raise ConnectorError(err)
+    if device is None:
+        raise ConnectorError('No device is registered at IP address {0}'.format(ip))
+    return {'device': device.raw}
 
 
 def get_monitored_devices(config, params):
@@ -179,38 +187,48 @@ def _get_event_details(fortisiem_obj, time_xml, params):
 
 
 def search_events(config, params):
+    """Events matching the selected attributes, via a pyfortisiem event query.
+
+    ``attribute`` is a multiselect, but a single selection arrives as a plain
+    string. Both forms build the same filter: a scalar used to be skipped, so
+    the search silently returned unfiltered events.
+    """
+    from .connections import FortiSIEMError, get_sync_client
     try:
-        attribute = params.get('attribute')
+        attribute = params.get('attribute') or []
+        if isinstance(attribute, str):
+            attribute = [attribute]
         temp_str = ''
         report_name = ''
-        fortisiem_obj = FortiSIEM(config)
-        if type(attribute) is list:
-            for item in attribute:
-                report_name = report_name + item
-                temp = (item.replace(' ', '_')).replace('-', '_').lower()
-                param_value = temp + "_value"
-                if param_value == "event_action_value":
-                    op_value = event_mapping.get(params.get(temp + "_value"))
-                else:
-                    op_value = params.get(temp + "_value")
-                    if isinstance(op_value, list):
-                        op_value = (','.join(str(x) for x in op_value))
-                temp_str = temp_str + attribute_mapping.get(item).format(op_value) + ' AND '
+        for item in attribute:
+            template = attribute_mapping.get(item)
+            if template is None:
+                raise ConnectorError('Unsupported search attribute {0!r}'.format(item))
+            report_name = report_name + item
+            temp = (item.replace(' ', '_')).replace('-', '_').lower()
+            param_value = temp + "_value"
+            if param_value == "event_action_value":
+                op_value = event_mapping.get(params.get(temp + "_value"))
+            else:
+                op_value = params.get(temp + "_value")
+                if isinstance(op_value, list):
+                    op_value = (','.join(str(x) for x in op_value))
+            temp_str = temp_str + template.format(op_value) + ' AND '
         temp_str = temp_str[:-5]
         logger.info('Query string is = {}'.format(temp_str))
         xml_request_payload = search_event_schema.format(queryString=temp_str, reportName=report_name,
                                                          time_duration=handle_time(params),
                                                          select_clause=params.get('select_clause'))
         xml_request_payload = xml_request_payload.replace('None', '')
-        query_id, headers = get_event_query(fortisiem_obj, xml_request_payload)
-        query_id = parse_query_progress(query_id)
-        query_status = get_query_progress_status(fortisiem_obj, query_id, headers)
-        if query_status:
-            incidents_records = get_records(fortisiem_obj, headers, query_id, params.get('start'),
-                                            params.get('perPage'))
-            return make_output(incidents_records, query_id)
-        else:
-            raise ConnectorError('Query progress status is still in progress')
+        with get_sync_client(config) as fsm:
+            query_id = fsm.submit_event_query(xml_request_payload)
+            try:
+                fsm.wait_for_event_query(query_id)
+            except FortiSIEMError:
+                raise ConnectorError('Query progress status is still in progress')
+            incidents_records = fsm.event_query_results(
+                query_id, begin=params.get('start') or 0, end=params.get('perPage') or 50)
+        return make_output(incidents_records, query_id)
     except Exception as err:
         logger.exception(err)
         raise ConnectorError(err)
