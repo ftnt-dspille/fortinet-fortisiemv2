@@ -12,7 +12,7 @@
   "data": [
     {
       "@type": "WorkflowCollection",
-      "name": "Sample - Fortinet FortiSIEM v2 - 6.1.9",
+      "name": "Sample - Fortinet FortiSIEM v2 - 6.1.10",
       "description": "Sample playbooks for the \"Fortinet FortiSIEM v2\" connector. If you are planning to use any of the sample playbooks in your environment, ensure that you clone those playbooks and move them to a different collection, since the sample playbook collection gets deleted during connector upgrade and delete.",
       "visible": true,
       "image": null,
