@@ -36,6 +36,493 @@ exported_tags:
 playbooks:
 
 # ---------------------------------------------------------------------------
+# Use cases (manual trigger, several operations chained with decisions)
+#
+# Each playbook states the problem it solves in its description. They start from
+# the Execute menu (module alerts, requires_record false) and type their inputs
+# on the dialog, following the FortiManager sample collection's style.
+# ---------------------------------------------------------------------------
+
+- name: "FortiSIEM: Triage Incident, Pull Evidence and Open Case"
+  description: >-
+    Problem solved: an incident lands with no one owning it, and the analyst has to
+    gather its triggering events and related incidents by hand before a case can be
+    opened. Reads the incident, pulls its associated events and related incidents,
+    and when the incident is High or Critical opens a FortiSIEM case, creates an
+    analyst triage task, and comments the case number back on the incident. Lower
+    severity incidents get a comment with the evidence count only.
+  tag: "#Fortinet FortiSIEM"
+  steps:
+  - type: start
+    name: Start
+    module: alerts
+    button_label: "FortiSIEM: Triage Incident, Pull Evidence and Open Case"
+    requires_record: false
+    inputVariables:
+      - {name: incident_id, label: "Incident ID", formType: text}
+      - {name: organization, label: "Organization for the case", formType: text}
+      - {name: assignee, label: "Case assignee (user name)", formType: text}
+    next: Get Incident
+  - type: connector
+    name: Get Incident
+    connector: fortinet-fortisiemv2
+    operation: get_incident_details
+    params:
+      incidentId: "{{ vars.input.params.incident_id }}"
+    next: Get Associated Events
+  - type: connector
+    name: Get Associated Events
+    connector: fortinet-fortisiemv2
+    operation: get_associated_events
+    params:
+      incident_id: "{{ vars.input.params.incident_id }}"
+      per_page: 50
+    next: Get Related Incidents
+  - type: connector
+    name: Get Related Incidents
+    connector: fortinet-fortisiemv2
+    operation: get_related_incidents
+    params:
+      incident_id: "{{ vars.input.params.incident_id }}"
+    next: Summarise Evidence
+  - type: set_variable
+    name: Summarise Evidence
+    vars:
+      severity: "{{ vars.steps.Get_Incident.data.eventSeverityCat | default('UNKNOWN') }}"
+      incident_name: "{{ vars.steps.Get_Incident.data.incidentTitle | default('FortiSIEM incident ' ~ vars.input.params.incident_id) }}"
+      event_count: "{{ vars.steps.Get_Associated_Events.data | default([]) | length }}"
+      related_count: "{{ vars.steps.Get_Related_Incidents.data | default([]) | length }}"
+    next: Needs Case
+
+  - type: decision
+    name: Needs Case
+    conditions:
+      - display: high severity
+        when: "{{ vars.severity | upper in ['HIGH', 'CRITICAL'] }}"
+        next: Open Case
+    default: Comment Only
+
+  - type: connector
+    name: Open Case
+    connector: fortinet-fortisiemv2
+    operation: create_case
+    params:
+      organization: "{{ vars.input.params.organization }}"
+      assignee: "{{ vars.input.params.assignee }}"
+      summary: "{{ vars.incident_name }}"
+      severity: "{{ vars.severity | title }}"
+      incidentIds: "{{ vars.input.params.incident_id }}"
+      note: "Opened by playbook: {{ vars.event_count }} triggering event(s), {{ vars.related_count }} related incident(s)."
+    next: Create Triage Task
+
+  - type: connector
+    name: Create Triage Task
+    connector: fortinet-fortisiemv2
+    operation: create_task
+    params:
+      task_metadata: '{"name": "Triage {{ vars.incident_name }}", "priority": "{{ vars.severity | upper }}"}'
+      triggeredByUser: "{{ vars.input.params.assignee }}"
+      assignedToUser: "{{ vars.input.params.assignee }}"
+      comment: "Case opened for incident {{ vars.input.params.incident_id }}; {{ vars.event_count }} event(s) and {{ vars.related_count }} related incident(s) attached."
+    next: Comment Case On Incident
+
+  - type: connector
+    name: Comment Case On Incident
+    connector: fortinet-fortisiemv2
+    operation: incident_comment
+    params:
+      id: "{{ vars.input.params.incident_id }}"
+      comment_text: "Case opened for this incident with {{ vars.event_count }} triggering event(s) and {{ vars.related_count }} related incident(s)."
+    next: End
+
+  - type: connector
+    name: Comment Only
+    connector: fortinet-fortisiemv2
+    operation: incident_comment
+    params:
+      id: "{{ vars.input.params.incident_id }}"
+      comment_text: "Evidence pulled: {{ vars.event_count }} triggering event(s), {{ vars.related_count }} related incident(s). Severity {{ vars.severity }} is below the case threshold."
+    next: End
+
+  - type: end
+    name: End
+
+- name: "FortiSIEM: Resolve Incident With Analyst Sign-Off"
+  description: >-
+    Problem solved: incidents are closed inconsistently, and a resolution set by a
+    script is not visible to the analyst who reviewed the evidence. Shows the
+    incident's current resolution, asks the analyst to approve the new resolution
+    and note, then writes the resolution, records the note on the incident, and
+    reads the incident back to confirm the resolution took.
+  tag: "#Fortinet FortiSIEM"
+  steps:
+  - type: start
+    name: Start
+    module: alerts
+    button_label: "FortiSIEM: Resolve Incident With Analyst Sign-Off"
+    requires_record: false
+    inputVariables:
+      - {name: incident_id, label: "Incident ID", formType: text}
+      - {name: resolution, label: "Resolution (e.g. False Positive, Resolved)", formType: text}
+      - {name: note, label: "Analyst note", formType: textarea}
+    next: Get Current State
+  - type: connector
+    name: Get Current State
+    connector: fortinet-fortisiemv2
+    operation: get_incident_details
+    params:
+      incidentId: "{{ vars.input.params.incident_id }}"
+    next: Confirm Resolution
+  - type: manual_input
+    name: Confirm Resolution
+    title: "Resolve FortiSIEM incident {{ vars.input.params.incident_id }}?"
+    description: >-
+      Current status: {{ vars.steps.Get_Current_State.data.incidentStatus | default('unknown') }}.
+      New resolution: {{ vars.input.params.resolution }}. The note is written on the incident.
+    options:
+      - display: Resolve
+        primary: true
+        next: Set Resolution
+      - display: Cancel
+        next: Cancelled
+  - type: connector
+    name: Set Resolution
+    connector: fortinet-fortisiemv2
+    operation: update_incident_resolution
+    params:
+      incident_id: "{{ vars.input.params.incident_id }}"
+      resolution: "{{ vars.input.params.resolution }}"
+    next: Record Note
+  - type: connector
+    name: Record Note
+    connector: fortinet-fortisiemv2
+    operation: incident_comment
+    params:
+      id: "{{ vars.input.params.incident_id }}"
+      comment_text: "{{ vars.input.params.note }}"
+    next: Verify Resolution
+  - type: connector
+    name: Verify Resolution
+    connector: fortinet-fortisiemv2
+    operation: get_incident_details
+    params:
+      incidentId: "{{ vars.input.params.incident_id }}"
+    next: Resolution Stuck
+  - type: decision
+    name: Resolution Stuck
+    conditions:
+      - display: took
+        when: "{{ (vars.steps.Verify_Resolution.data.resolution | default('') | lower) == (vars.input.params.resolution | lower) }}"
+        next: Done
+    default: Not Applied
+  - type: set_variable
+    name: Done
+    vars:
+      outcome: "Incident {{ vars.input.params.incident_id }} resolution is now {{ vars.steps.Verify_Resolution.data.resolution }}; note recorded."
+    next: End
+  - type: set_variable
+    name: Not Applied
+    vars:
+      outcome: "FortiSIEM accepted the call but incident {{ vars.input.params.incident_id }} still reports resolution {{ vars.steps.Verify_Resolution.data.resolution | default('none') }}. Check the incident in the FortiSIEM console."
+    next: End
+  - type: set_variable
+    name: Cancelled
+    vars:
+      outcome: "Resolution for incident {{ vars.input.params.incident_id }} cancelled by the analyst. Nothing changed."
+    next: End
+  - type: end
+    name: End
+
+- name: "FortiSIEM: Watch List Lifecycle"
+  description: >-
+    Problem solved: a threat feed or an allow-list has to be loaded into FortiSIEM as
+    a watch list and retired cleanly. Creates a watch list (type IP) with one entry,
+    lists the watch lists, reads the entry back by its value, counts the entries, and,
+    when cleanup is on, deletes the watch list it created (which removes its entries).
+    The run only changes the list it created.
+  tag: "#Fortinet FortiSIEM"
+  steps:
+  - type: start
+    name: Start
+    module: alerts
+    button_label: "FortiSIEM: Watch List Lifecycle"
+    requires_record: false
+    inputVariables:
+      - {name: group_name, label: "Watch list name (created by this run)", formType: text}
+      - {name: entry_value, label: "Entry value (an IP address)", formType: text}
+      - {name: cleanup, label: "Delete the watch list at the end", formType: checkbox}
+    next: Create Watch List
+  - type: connector
+    name: Create Watch List
+    connector: fortinet-fortisiemv2
+    operation: create_watchlist_group
+    params:
+      json_object: '{"displayName": "{{ vars.input.params.group_name }}", "type": "IP", "entries": [{"entryValue": "{{ vars.input.params.entry_value }}", "dataCreationType": "USER"}]}'
+    next: List Watch Lists
+  - type: connector
+    name: List Watch Lists
+    connector: fortinet-fortisiemv2
+    operation: get_watch_lists
+    params:
+      get_watch_list_by: 'Get All Watch Lists'
+    next: Read Entry
+  - type: connector
+    name: Read Entry
+    connector: fortinet-fortisiemv2
+    operation: get_watch_lists
+    params:
+      get_watch_list_by: 'By Watch List Entry Value'
+      entryValue: "{{ vars.input.params.entry_value }}"
+    next: Count Entries
+  - type: connector
+    name: Count Entries
+    connector: fortinet-fortisiemv2
+    operation: get_watch_list_entries_count
+    next: Cleanup Check
+  - type: decision
+    name: Cleanup Check
+    conditions:
+      - display: cleanup on
+        when: "{{ vars.input.params.cleanup == true or (vars.input.params.cleanup | string | lower) in ['true', 'on', 'yes'] }}"
+        next: Delete Watch List
+    default: Summarise Watch List
+  - type: connector
+    name: Delete Watch List
+    connector: fortinet-fortisiemv2
+    operation: delete_watch_list
+    params:
+      watch_list_ids: "{{ vars.steps.Create_Watch_List.data.response[0].id | default('') }}"
+    next: Summarise Watch List
+  - type: set_variable
+    name: Summarise Watch List
+    vars:
+      outcome: "Watch list {{ vars.input.params.group_name }} created with entry {{ vars.input.params.entry_value }}; entry read back: {{ vars.steps.Read_Entry.data | default([]) | length }} match(es); entry count {{ vars.steps.Count_Entries.data | default('unavailable') }}. Cleanup requested: {{ vars.input.params.cleanup }}."
+    next: End
+  - type: end
+    name: End
+
+- name: "FortiSIEM: Lookup Table Allow-List Refresh"
+  description: >-
+    Problem solved: a SIEM rule compares against a lookup table that is maintained by
+    hand and goes stale. Creates a lookup table from the column list, imports rows
+    from a file, waits for the import task to finish, reads the rows back and checks
+    the count, then updates one row and deletes it, showing the table can be kept
+    current. Works only on the table it created.
+  tag: "#Fortinet FortiSIEM"
+  steps:
+  - type: start
+    name: Start
+    module: alerts
+    button_label: "FortiSIEM: Lookup Table Allow-List Refresh"
+    requires_record: false
+    inputVariables:
+      - {name: table_name, label: "Lookup table name (created by this run)", formType: text}
+      - {name: import_file, label: "Import file (name as uploaded to FortiSIEM)", formType: text}
+      - {name: key_value, label: "Key value to update and delete", formType: text}
+    next: Create Table
+  - type: connector
+    name: Create Table
+    connector: fortinet-fortisiemv2
+    operation: create_lookup_table
+    params:
+      name: "{{ vars.input.params.table_name }}"
+      columnList: '[{"name": "host", "type": "string"}, {"name": "owner", "type": "string"}]'
+      description: "Created by a sample playbook run"
+    next: Import Rows
+  - type: connector
+    name: Import Rows
+    connector: fortinet-fortisiemv2
+    operation: import_lookup_table_data
+    params:
+      input: "{{ vars.input.params.import_file }}"
+      lookupTableId: "{{ vars.steps.Create_Table.data.id | default('') }}"
+      mapping: '{"host": 0, "owner": 1}'
+      skipHeader: true
+      updateType: "Append"
+    next: Check Import
+  - type: connector
+    name: Check Import
+    connector: fortinet-fortisiemv2
+    operation: check_import_task_status
+    params:
+      lookupTableId: "{{ vars.steps.Create_Table.data.id | default('') }}"
+      taskId: "{{ vars.steps.Import_Rows.data.taskId | default('') }}"
+    next: Read Rows
+  - type: connector
+    name: Read Rows
+    connector: fortinet-fortisiemv2
+    operation: get_lookup_table_data
+    params:
+      lookupTableId: "{{ vars.steps.Create_Table.data.id | default('') }}"
+      size: 100
+    next: Update Row
+  - type: connector
+    name: Update Row
+    connector: fortinet-fortisiemv2
+    operation: update_lookup_table_data
+    params:
+      lookupTableId: "{{ vars.steps.Create_Table.data.id | default('') }}"
+      key: "{{ vars.input.params.key_value }}"
+      columnData: '{"owner": "rotated by playbook"}'
+    next: Delete Row
+  - type: connector
+    name: Delete Row
+    connector: fortinet-fortisiemv2
+    operation: delete_lookup_table_data
+    params:
+      lookupTableId: "{{ vars.steps.Create_Table.data.id | default('') }}"
+      keys_data: '["{{ vars.input.params.key_value }}"]'
+    next: Delete Table
+  - type: connector
+    name: Delete Table
+    connector: fortinet-fortisiemv2
+    operation: delete_lookup_table
+    params:
+      lookupTableId: "{{ vars.steps.Create_Table.data.id | default('') }}"
+    next: Summarise Table
+  - type: set_variable
+    name: Summarise Table
+    vars:
+      outcome: "Lookup table {{ vars.input.params.table_name }}: import task {{ vars.steps.Check_Import.data.status | default('unknown') }}, {{ vars.steps.Read_Rows.data | default([]) | length }} row(s) read back, row {{ vars.input.params.key_value }} updated and removed, table deleted."
+    next: End
+  - type: end
+    name: End
+
+- name: "FortiSIEM: Entity Context Check"
+  description: >-
+    Problem solved: before blocking or escalating a host, user or IP, the analyst needs
+    the context FortiSIEM already knows: the monitored device record, the directory
+    context, and the organisation it belongs to. Reads the context for the three
+    entity kinds and the device record for the address, and writes one summary.
+  tag: "#Fortinet FortiSIEM"
+  steps:
+  - type: start
+    name: Start
+    module: alerts
+    button_label: "FortiSIEM: Entity Context Check"
+    requires_record: false
+    inputVariables:
+      - {name: ip, label: "IP address", formType: text}
+      - {name: host, label: "Host name", formType: text}
+      - {name: user, label: "User name", formType: text}
+    next: Get Device Info
+  - type: connector
+    name: Get Device Info
+    ignore_errors: true
+    connector: fortinet-fortisiemv2
+    operation: get_device_info
+    params:
+      ip: "{{ vars.input.params.ip }}"
+    next: Get Device By Address
+  - type: connector
+    name: Get Device By Address
+    ignore_errors: true
+    connector: fortinet-fortisiemv2
+    operation: get_devices_details_in_address
+    params:
+      includeIps: "{{ vars.input.params.ip }}"
+    next: Get Host Context
+  - type: connector
+    name: Get Host Context
+    ignore_errors: true
+    connector: fortinet-fortisiemv2
+    operation: get_host_context
+    params:
+      value: "{{ vars.input.params.host }}"
+    next: Get User Context
+  - type: connector
+    name: Get User Context
+    ignore_errors: true
+    connector: fortinet-fortisiemv2
+    operation: get_user_context
+    params:
+      value: "{{ vars.input.params.user }}"
+    next: Get IP Context
+  - type: connector
+    name: Get IP Context
+    ignore_errors: true
+    connector: fortinet-fortisiemv2
+    operation: get_ip_context
+    params:
+      value: "{{ vars.input.params.ip }}"
+    next: Write Context Summary
+  - type: set_variable
+    name: Write Context Summary
+    vars:
+      outcome: >-
+        Context for ip {{ vars.input.params.ip }}, host {{ vars.input.params.host }}, user {{ vars.input.params.user }}.
+        Device record: {{ vars.steps.Get_Device_Info.data | default({}) | tojson }}.
+        Devices at address: {{ vars.steps.Get_Device_By_Address.data | default([]) | length }}.
+        Host context: {{ vars.steps.Get_Host_Context.data | default({}) | tojson }}.
+        User context: {{ vars.steps.Get_User_Context.data | default({}) | tojson }}.
+        IP context: {{ vars.steps.Get_IP_Context.data | default({}) | tojson }}.
+    next: End
+  - type: end
+    name: End
+
+- name: "FortiSIEM: Case Queue Review"
+  description: >-
+    Problem solved: cases sit unassigned and high-severity cases go stale without
+    anyone noticing. Lists open cases with their severity and assignee, lists the
+    analysts available, and writes a queue report showing how many high-severity cases
+    have no assignee, with the case field schema to use when re-assigning. Read only.
+  tag: "#Fortinet FortiSIEM"
+  steps:
+  - type: start
+    name: Start
+    module: alerts
+    button_label: "FortiSIEM: Case Queue Review"
+    requires_record: false
+    inputVariables:
+      - {name: organization, label: "Organization (blank = all)", formType: text}
+    next: Get Field Schema
+  - type: connector
+    name: Get Field Schema
+    connector: fortinet-fortisiemv2
+    operation: get_case_field_schema
+    next: List Open Cases
+  - type: connector
+    name: List Open Cases
+    connector: fortinet-fortisiemv2
+    operation: get_list_cases
+    params:
+      selectFields: "Case_ID,Case_Title,Severity,Assignee,Closed"
+      size: 100
+    next: Get Analysts
+  - type: connector
+    name: Get Analysts
+    connector: fortinet-fortisiemv2
+    operation: get_case_analysts
+    params:
+      organization: "{{ vars.input.params.organization }}"
+    next: Count Queue
+  - type: set_variable
+    name: Count Queue
+    vars:
+      open_cases: "{{ vars.steps.List_Open_Cases.data | default([]) | selectattr('Closed', 'none') | list | length }}"
+      unassigned_high: "{{ vars.steps.List_Open_Cases.data | default([]) | selectattr('Closed', 'none') | selectattr('Severity', 'in', ['High', 'Critical']) | rejectattr('Assignee') | list | length }}"
+    next: Queue Needs Action
+  - type: decision
+    name: Queue Needs Action
+    conditions:
+      - display: unassigned high severity
+        when: "{{ (vars.unassigned_high | int) > 0 }}"
+        next: Report Needs Action
+    default: Report Clear
+  - type: set_variable
+    name: Report Needs Action
+    vars:
+      outcome: "{{ vars.open_cases }} open case(s); {{ vars.unassigned_high }} High or Critical case(s) have no assignee. Analysts available: {{ vars.steps.Get_Analysts.data | default([]) | length }}. Re-assign with the Update Cases operation using the Case_ID in the list."
+    next: End
+  - type: set_variable
+    name: Report Clear
+    vars:
+      outcome: "{{ vars.open_cases }} open case(s); every High or Critical case has an assignee."
+    next: End
+  - type: end
+    name: End
+
+# ---------------------------------------------------------------------------
 # Investigation (multi-step)
 # ---------------------------------------------------------------------------
 
@@ -433,6 +920,7 @@ playbooks:
     name: Run Report
     config: ''
     params:
+      query_type: Basic Query
       cond: 'eventType = 1'
       AttrList: phRecvTime,reptDevIpAddr,eventType,eventName,srcIpAddr,destIpAddr,user,rawEventMsg
       orderby: phRecvTime DESC

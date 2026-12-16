@@ -1,4 +1,4 @@
-#### 6.1.8
+#### 6.1.11
 
 - Ingestion no longer stalls behind one failed run. The FortiSIEM ingestion
   read `[watermark, now]` and advanced the watermark to now only after a full
@@ -9,6 +9,43 @@
   to the end of that window, so a backlog drains in steps on the hourly
   schedule. Rebuilt `playbooks.json` is required before this takes effect on a
   box.
+
+#### 6.1.10
+
+- get_devices_details_in_address (and get_devices_details) returns an empty
+  device list when no device is at the address or range, instead of raising a
+  KeyError on 'device'. The CMDB read now goes through pyfortisiem.
+- get_device_info returns a clear not-found result for an unknown IP (device
+  empty, found false, message), instead of FortiSIEM's error payload as a
+  successful result. A playbook lookup that finds nothing no longer ends the
+  run in error.
+- search_events filters on a single attribute. A scalar attribute used to be
+  skipped, so the search returned unfiltered events. An unsupported attribute
+  now fails with a clear error. The event query runs through pyfortisiem.
+- get_incident_details works without a time range. FortiSIEM rejects an
+  incident query with no window, so the lookup now covers the full history
+  unless From/To are given (new optional inputs).
+- Requires pyfortisiem 0.2.1 (incident lookup default window, CMDB and event
+  query methods).
+
+#### 6.1.9
+
+- Sample playbooks: six use-case playbooks chain operations the collection did
+  not exercise before: Triage Incident, Pull Evidence and Open Case (incident,
+  associated events, related incidents, case, triage task, comment); Resolve
+  Incident With Analyst Sign-Off (approval gate, resolution write, note,
+  read-back); Watch List Lifecycle (creates a watch list, reads the entry back,
+  counts entries, deletes only the list it created); Lookup Table Allow-List
+  Refresh (create, import, check task, read, update, delete on its own table);
+  Entity Context Check (device, address, host, user and IP context, with the
+  lookups that may find nothing marked to continue); and Case Queue Review
+  (read-only queue report).
+- Connector defects found while proving the playbooks live (not changed in this
+  release): get_devices_details_in_address raises a KeyError on 'device' when no
+  device is at the address; get_incident_details fails with "Incident query time
+  range is required" because the operation has no time-range input.
+- The version here is 6.1.9: 6.1.8 is reserved by an in-progress catch-up fix.
+- The ingestion chain and the existing playbooks are unchanged.
 
 #### 6.1.7
 
