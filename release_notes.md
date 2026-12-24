@@ -9,6 +9,21 @@
   to the end of that window, so a backlog drains in steps on the hourly
   schedule. Rebuilt `playbooks.json` is required before this takes effect on a
   box.
+- Get Incidents (async REST) with Include Events returns the incidents and
+  their events again. It failed on every run with a TypeError on
+  'extra_filters'. An incident whose events cannot be read comes back with an
+  empty list and the reason in events_error.
+- Events are found for incidents that have been quiet for more than a day.
+  FortiSIEM only looks at the 24 hours before the end of the time range, so
+  Get Associated Events and Get Incident with Events answered "The incident
+  detail was not found", and Ingest Incidents created alerts without evidence.
+  These operations now ask for the time the incident was active.
+- Get Incidents (async REST) uses its Per Page and Start inputs. They were
+  ignored, so every run read the first 500 incidents.
+- API Key (OAuth2) mode keeps working after the first operation. A FortiSIEM
+  client secret issues one token only, and the async operations asked for a new
+  one each time. All operations and workers now share one token, and a used-up
+  secret gives an error that says to reset it.
 
 #### 6.1.10
 

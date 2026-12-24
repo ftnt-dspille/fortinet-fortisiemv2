@@ -65,10 +65,21 @@ def get_async_client(config):
         client_secret = config.get("client_secret")
         if not client_id or not client_secret:
             raise ConnectorError("API Key auth requires client_id and client_secret")
-        return AsyncFortiSIEMClient.with_api_key(
+        client = AsyncFortiSIEMClient.with_api_key(
             host, client_id, client_secret,
             verify=verify, max_concurrency=max_conc,
         )
+
+        # The client asks for a token on its first request, and again after a
+        # 401. Its own way is to mint one each time, but a secret mints only
+        # once: hand it the token that every client of this connector shares.
+        async def shared_token():
+            loop = asyncio.get_running_loop()
+            return await loop.run_in_executor(
+                None, lambda: get_bearer_token(config, refused=client._bearer))
+
+        client._mint_token = shared_token
+        return client
     username = config["username"]
     password = config["password"]
     domain = config.get("organization", "Super")
@@ -88,8 +99,8 @@ def get_sync_client(config):
         raise ConnectorError("pyfortisiem is required for sync operations")
 
     host = _normalize_host(config["server"])
-    username = config["username"]
-    password = config["password"]
+    username = config.get("username") or ""  # not needed to mint a token
+    password = config.get("password") or ""
     domain = config.get("organization", "Super")
     verify = config.get("verify_ssl", True)
     return FortiSIEMClient(host, username, password, domain=domain, verify=verify)
@@ -230,43 +241,60 @@ def _ensure_auto_credential(sync):
     return cred.client_id, cred.client_secret
 
 
-def get_mcp_session(config):
-    """Build an MCP session for FortiSIEM 8.0+ tools.
+def get_bearer_token(config, sync=None, refused=None):
+    """The bearer token that all clients and workers of this host share.
 
-    If the config has ``client_id`` / ``client_secret``, reuse (or mint) a
-    bearer token for it. Otherwise fall back to basic-auth login → create
-    credential → mint token (the full h5 flow handled by FortiSIEMClient).
+    With ``client_id`` / ``client_secret`` in the config, reuse (or mint) the
+    token of that credential. Otherwise fall back to basic-auth login -> create
+    credential -> mint token (the full h5 flow handled by FortiSIEMClient).
+    ``refused`` is a token the appliance answered with a 401: it is not
+    returned again.
     """
+    client_id = config.get("client_id")
+    client_secret = config.get("client_secret")
+    host = _normalize_host(config["server"])
+    own_credential = bool(client_id and client_secret)
+    cache_key = (host, client_id) if own_credential else (host, "__auto__")
+
+    # Fast paths: this worker's own memory, then the token another worker on this
+    # host already minted and shared. Mint only when neither has a live token.
+    for token in (_mem_cache_get(cache_key), _shared_cache_get(cache_key)):
+        if token and token != refused:
+            return token
+    with _CacheLock(cache_key):
+        # Double-checked: a worker that held the lock before us may have just
+        # minted and shared a token -- reuse it instead of minting again (a
+        # second mint for the same credential 400s).
+        token = _shared_cache_get(cache_key)
+        if token and token != refused:
+            return token
+        sync = sync or get_sync_client(config)
+        if own_credential:
+            try:
+                token = sync.mint_token(client_id, client_secret)
+            except Exception as e:
+                if getattr(getattr(e, "response", None), "status_code", None) != 400:
+                    raise
+                raise ConnectorError(
+                    "FortiSIEM refused to issue a token for this client ID (HTTP 400). A client secret "
+                    "issues one token only. Reset the secret of this API key in FortiSIEM and save the "
+                    "new secret in the connector configuration.")
+        else:
+            sync.login()
+            token = sync.mint_token(*_ensure_auto_credential(sync))
+        expires_at = _token_expiry(token)
+        _TOKEN_CACHE[cache_key] = (token, expires_at)
+        _shared_cache_put(cache_key, token, expires_at)
+    return token
+
+
+def get_mcp_session(config):
+    """Build an MCP session for FortiSIEM 8.0+ tools with the shared token."""
     if not _PYFORTISIEM:
         raise ConnectorError("pyfortisiem is required for MCP operations")
 
     sync = get_sync_client(config)
-    client_id = config.get("client_id")
-    client_secret = config.get("client_secret")
-    host = _normalize_host(config["server"])
-    cache_key = (host, client_id) if (client_id and client_secret) else (host, "__auto__")
-
-    # Fast paths: this worker's own memory, then the token another worker on this
-    # host already minted and shared. Mint only when neither has a live token.
-    token = _mem_cache_get(cache_key) or _shared_cache_get(cache_key)
-    if token is None:
-        with _CacheLock(cache_key):
-            # Double-checked: a worker that held the lock before us may have just
-            # minted and shared a token -- reuse it instead of minting again (a
-            # second mint for the same credential 400s).
-            token = _shared_cache_get(cache_key)
-            if token is None:
-                if client_id and client_secret:
-                    token = sync.mint_token(client_id, client_secret)
-                else:
-                    sync.login()
-                    cid, secret = _ensure_auto_credential(sync)
-                    token = sync.mint_token(cid, secret)
-                expires_at = _token_expiry(token)
-                _TOKEN_CACHE[cache_key] = (token, expires_at)
-                _shared_cache_put(cache_key, token, expires_at)
-
-    return sync.mcp_session(token), sync
+    return sync.mcp_session(get_bearer_token(config, sync)), sync
 
 
 def _normalize_host(server):

@@ -394,3 +394,18 @@ def parse_query_progress(response):
             logger.exception('Error while retrieving query progress: {}'.format(err))
             raise ConnectorError('Error while retrieving query progress: {}'.format(err))
 
+
+async def events_of_incident(fsm, incident, size, time_from=None, time_to=None, use_query_lifecycle=False):
+    """The triggering events of an incident that is already loaded.
+
+    FortiSIEM looks only at the 24 hours before the end of the time range (now,
+    when there is none), and answers "The incident detail was not found" when
+    the incident was quiet in that time. So ask for the time the incident was
+    active, cut to the caller's range.
+    """
+    first, last = incident.first_seen, incident.last_seen
+    if first and last:
+        time_to = min(last, time_to or last)
+        time_from = min(max(first, time_from or first), time_to)
+    fetch = fsm.get_associated_events_via_query if use_query_lifecycle else fsm.get_associated_events
+    return await fetch(incident.incident_id, size=size, time_from=time_from or None, time_to=time_to or None)

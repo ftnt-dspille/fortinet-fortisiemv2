@@ -15,7 +15,7 @@ logger = logging.getLogger('fortinet-fortisiemv2')
 from .constants import PARAMS_MAPPING, INCIDENT_CATEGORY_MAPPING
 from .connections import get_async_client, run_async
 from .field_mapping import map_incident_to_alert, map_incidents_batch
-from .utils import parse_datetime_to_epoch
+from .utils import events_of_incident, parse_datetime_to_epoch
 
 # FortiSIEM will not return more than this many rows from a single
 # /pub/incident call, whatever `size` asks for (verified against a live
@@ -192,19 +192,12 @@ async def _ingest_incidents_async(
             fsm, time_from, time_to, status_codes, extra_filters, size,
         )
         if include_events:
-            fetch_events = (
-                fsm.get_associated_events_via_query
-                if use_query_lifecycle
-                else fsm.get_associated_events
-            )
             failures = []
 
             async def _enrich(inc):
                 try:
-                    events = await fetch_events(
-                        inc.incident_id, size=event_count,
-                        time_from=time_from, time_to=time_to,
-                    )
+                    events = await events_of_incident(
+                        fsm, inc, event_count, time_from, time_to, use_query_lifecycle)
                     return {**inc.model_dump(by_alias=True, exclude_none=False),
                             "events": [e.model_dump(by_alias=True, exclude_none=False) for e in events]}
                 except Exception as exc:

@@ -11,7 +11,7 @@ from .lookup_table_actions import *
 from .schema import report_schema, schema_by_event_id, search_event_schema, sql_query_schema
 from .watch_list_actions import *
 from .ingestion import ingest_incidents
-from .utils import DATETIME_PATTERNS, parse_datetime_to_epoch
+from .utils import DATETIME_PATTERNS, events_of_incident, parse_datetime_to_epoch
 from .field_mapping import map_incident_to_alert, parse_mitre, parse_attrib_pairs
 from .v1_compat import V1_COMPAT_OPERATIONS
 
@@ -298,8 +298,9 @@ def async_get_incidents_rest(config, params):
     end_time_epoc = get_epoch(params.get("to"))
     include_events = params.get("include_events", False)
     event_count = params.get("event_count", 5)
-    per_page = params.get("per_page", 500) or 500
-    start = params.get("start", 0)
+    # info.json names this `perPage`; older playbooks may send `per_page`.
+    per_page = params.get("perPage") or params.get("per_page") or 500
+    start = params.get("start") or 0
 
     status = params.get("incidentStatus")
     status_codes = []
@@ -325,32 +326,38 @@ def async_get_incidents_rest(config, params):
 
     return run_async(_async_get_incidents_rest_impl(
         config, start_time_epoc * 1000, end_time_epoc * 1000,
-        status_codes, extra_filters, include_events, event_count, per_page,
+        status_codes, extra_filters, include_events, event_count, per_page, start,
     ))
 
 
 async def _async_get_incidents_rest_impl(
     config, time_from, time_to, status_codes, extra_filters,
-    include_events, event_count, per_page,
+    include_events, event_count, per_page, start=0,
 ):
     """Async implementation of async_get_incidents_rest using pyfortisiem."""
-    from .connections import get_async_client
+    import asyncio
+    from .connections import IncidentWithEvents, get_async_client
     async with get_async_client(config) as fsm:
-        if include_events:
-            incidents = await fsm.list_incidents_with_events(
-                time_from=time_from, time_to=time_to,
-                status=status_codes, size=per_page,
-                events_per_incident=event_count,
-                extra_filters=extra_filters or None,
-            )
-            return [_incident_with_events_to_dict(inc) for inc in incidents]
-        else:
-            incidents = await fsm.list_incidents(
-                time_from=time_from, time_to=time_to,
-                status=status_codes, size=per_page,
-                extra_filters=extra_filters or None,
-            )
+        incidents = await fsm.list_incidents(
+            time_from=time_from, time_to=time_to,
+            status=status_codes, size=per_page, start=start,
+            extra_filters=extra_filters or None,
+        )
+        if not include_events:
             return [_incident_to_dict(inc) for inc in incidents]
+
+        # pyfortisiem's list_incidents_with_events takes no extra filters. The
+        # client limits how many of these requests run at the same time.
+        async def with_events(inc):
+            try:
+                events = await events_of_incident(fsm, inc, event_count, time_from, time_to)
+            except Exception as exc:
+                # One incident without readable events must not cost the list.
+                logger.warning("No events for incident %s: %s", inc.incident_id, exc)
+                return {**_incident_to_dict(inc), "events": [], "events_error": str(exc)}
+            return _incident_with_events_to_dict(IncidentWithEvents.from_incident(inc, events))
+
+        return list(await asyncio.gather(*(with_events(i) for i in incidents)))
 
 
 def get_incidents(config, params):
@@ -480,19 +487,17 @@ async def _get_associated_events_async(config, incident_id, size, time_from, tim
     """Async implementation of get_associated_events."""
     from .connections import get_async_client
     async with get_async_client(config) as fsm:
-        events = await fsm.get_associated_events(
-            incident_id, size=size,
-            time_from=time_from if time_from else None,
-            time_to=time_to if time_to else None,
-        )
+        incident = await fsm.get_incident(incident_id)
+        if incident is None:
+            raise ConnectorError("Could not find incident {0}".format(incident_id))
+        events = await events_of_incident(fsm, incident, size, time_from, time_to)
         return [_event_to_dict(ev) for ev in events]
 
 
 def get_incident_with_events(config, params):
     """Get a single incident with its triggering events -- uses pyfortisiem.
 
-    This is the marquee operation: fetches the incident and its events
-    concurrently in one call.
+    This is the marquee operation: the incident and its events in one call.
     """
     from .connections import get_async_client, run_async
 
@@ -514,17 +519,13 @@ async def _get_incident_with_events_async(
     config, incident_id, size, use_query_lifecycle, time_from, time_to,
 ):
     """Async implementation of get_incident_with_events."""
-    from .connections import get_async_client
+    from .connections import IncidentWithEvents, get_async_client
     async with get_async_client(config) as fsm:
-        iwe = await fsm.get_incident_with_events(
-            incident_id, size=size,
-            use_query_lifecycle=use_query_lifecycle,
-            time_from=time_from if time_from else None,
-            time_to=time_to if time_to else None,
-        )
-        if iwe is None:
+        incident = await fsm.get_incident(incident_id, time_from=time_from or None, time_to=time_to or None)
+        if incident is None:
             return None
-        return _incident_with_events_to_dict(iwe)
+        events = await events_of_incident(fsm, incident, size, time_from, time_to, use_query_lifecycle)
+        return _incident_with_events_to_dict(IncidentWithEvents.from_incident(incident, events))
 
 
 # ---------------------------------------------------------------------------
