@@ -7,8 +7,8 @@
   Each run now reads at most 120 minutes past the watermark (the
   `Cap Catch-Up Window` step, `max_window_minutes`) and advances the watermark
   to the end of that window, so a backlog drains in steps on the hourly
-  schedule. Rebuilt `playbooks.json` is required before this takes effect on a
-  box.
+  schedule. The packaged playbooks contain this step. Not proven: the rebuilt
+  package has not run against a live FortiSIEM yet.
 - Get Incidents (async REST) with Include Events returns the incidents and
   their events again. It failed on every run with a TypeError on
   'extra_filters'. An incident whose events cannot be read comes back with an
